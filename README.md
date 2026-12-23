@@ -1,0 +1,86 @@
+# Nekomachi 猫町
+
+**A pixel city for your dev day.** [Leia em português](README.pt-BR.md)
+
+![The city at night: buildings with lit windows, a cat on a roof and a pomodoro clock](docs/nekomachi.gif)
+
+Nekomachi (*cat town* in Japanese) is a local board for developers. Each task is a city block, its windows light up as you work, and a cat patrols the roofs while you focus and naps on your breaks.
+
+Behind the scene, it brings together what you need to decide what to do now:
+
+- **Tasks and pomodoro**, with estimates and time spent per task.
+- **Pull requests** that ask for your review directly, and your own PRs with CI, conflicts and unresolved comments. It notifies you when something changes.
+- **Daily notes** built from your tasks, PRs and reviews since the last daily.
+- **Day wrap-up** you can copy as Markdown.
+- **Coding agents:** tasks with an active Claude Code or Codex session are marked as running.
+- **Unlocks:** lanterns, a second cat and cherry trees arrive with your first days of focus.
+
+The interface is available in English and Portuguese.
+
+## Try the demo
+
+Open `web/index.html` in your browser. It uses made-up data and saves none of your changes to the board.
+
+## Run it
+
+You need Python 3.11 or newer. There are no packages to install.
+
+```bash
+python3 nekomachi.py
+```
+
+It opens `http://localhost:7700`. For the pull requests, install the [GitHub CLI](https://cli.github.com) and run `gh auth login`.
+
+## Configure
+
+Optional. Copy `config.example.json` to `config.json`, edit it and restart:
+
+| Key | What it does | Without it |
+|---|---|---|
+| `github.ativo` | `false` hides everything about PRs | `true` |
+| `github.orgs` | Only looks at PRs from these organizations | All the repositories you can access |
+| `cards.prefixos` | Issue prefixes, such as `PROJ` for `PROJ-123` | No card detection, and no agent session is read |
+| `cards.url` | Issue address, with `{card}` where the key goes | Cards have no link |
+
+## Privacy
+
+- Your tasks stay in `dados.json`, on your machine. There is no account and no telemetry.
+- The server only listens on `127.0.0.1` and rejects requests for any other host.
+- GitHub is queried through your own `gh` login, and only to read.
+- With `cards.prefixos` set, it reads local Claude Code and Codex session files from the last hour to find which card each one is about. Nothing from them is sent anywhere.
+
+## How it works
+
+A Python server using only the standard library, and a page in plain JavaScript with no build step. The code and its comments are in Portuguese.
+
+| File | Role |
+|---|---|
+| `nekomachi.py` | Server, data file and GitHub queries |
+| `sessoes.py` | Reads agent sessions, only the lines added since the last read |
+| `web/cena.js` | Draws the city on a canvas |
+| `web/app.js` | Board, pomodoro, PRs and daily |
+| `web/logica.js` | Rules with no screen or network |
+| `web/idioma.js` | Translations |
+| `web/demo.js` | Made-up data for the demo |
+
+Some decisions:
+
+- **Two tabs never overwrite each other.** Every save carries a version; an old one is refused and the tab reloads.
+- **A crash does not corrupt the data.** The file is written aside and then swapped in.
+- **The clock does not drift in background tabs.** The timer runs in a worker, and elapsed time comes from the start time.
+- **Reduced motion is respected.** The scene stands still if your system asks for it.
+
+## Tests
+
+```bash
+python3 -m unittest discover tests
+node --test tests/logica.test.mjs
+```
+
+## Limits
+
+Only tested on Linux with Chrome so far. When the browser blocks sound, the fallback uses `pw-play` or `aplay`, which are Linux tools.
+
+## License
+
+[MIT](LICENSE). The fonts [VT323](web/fontes/VT323-OFL.txt) and [Pixelify Sans](web/fontes/PixelifySans-OFL.txt) use the SIL Open Font License. The focus tune is an original arrangement of *Korobeiniki*, a 19th-century Russian folk song in the public domain.

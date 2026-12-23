@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-tema="tokyo">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nekomachi</title>
+<meta name="description" content="A pixel city for your dev day.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header id="cena">
+  <canvas id="cidade" aria-hidden="true"></canvas>
+  <div id="opcoes">
+    <button id="musica"></button>
+    <button id="tema"></button>
+    <button id="idioma"></button>
+    <button id="novidades" title="O que os dias com pomodoro liberaram na cena"></button>
+    <p id="placar" hidden></p>
+    <p id="demo" hidden>Demo com dados fictícios: nada é salvo</p>
+  </div>
+  <section id="foco" aria-label="Pomodoro">
+    <h1 id="data"></h1>
+    <p id="tempo"></p>
+    <p id="em-foco"></p>
+    <div id="duracoes" role="group">
+      <button type="button" data-min="5">5</button>
+      <button type="button" data-min="15">15</button>
+      <button type="button" data-min="25">25</button>
+      <label>Outro <input id="outro" type="number" min="1" max="180" placeholder="min" aria-label="Outra duração, em minutos"></label>
+    </div>
+    <div class="acoes">
+      <button id="alternar" class="principal"></button>
+      <button id="pular"></button>
+      <button id="soltar">Sem tarefa</button>
+    </div>
+  </section>
+  <nav id="chao" aria-label="Tarefas do dia, clique para ver na lista"></nav>
+</header>
+
+<main>
+  <div class="coluna">
+    <section class="janela">
+      <div class="barra">
+        <h2>Hoje</h2>
+        <p id="resumo"></p>
+        <label>Meta <input id="meta" type="number" min="1" max="14" step="0.5"> h</label>
+        <button id="fechar-dia">Fechar o dia</button>
+      </div>
+      <ul id="lista-hoje" class="lista"></ul>
+      <form id="nova" class="linha-nova">
+        <input id="nova-titulo" placeholder="Escreva uma nova tarefa" aria-label="Nova tarefa" required maxlength="200">
+        <input id="nova-min" type="number" min="1" max="600" placeholder="min" title="Opcional" aria-label="Estimativa em minutos (opcional)">
+        <button>Adicionar</button>
+      </form>
+    </section>
+    <section class="janela">
+      <div class="barra"><h2>Depois</h2></div>
+      <ul id="lista-depois" class="lista"></ul>
+    </section>
+    <section class="janela" id="titulo-feitas">
+      <div class="barra"><h2>Feitas hoje</h2></div>
+      <ul id="lista-feitas" class="lista"></ul>
+    </section>
+  </div>
+
+  <div class="coluna">
+    <section class="janela github">
+      <div class="barra">
+        <h2>Para revisar</h2>
+        <p id="prs-estado" role="status"></p>
+        <button id="atualizar">Atualizar</button>
+      </div>
+      <ul id="prs-revisar" class="lista"></ul>
+    </section>
+    <section class="janela github">
+      <div class="barra"><h2>Meus PRs</h2></div>
+      <ul id="prs-meus" class="lista"></ul>
+    </section>
+    <section class="janela">
+      <div class="barra">
+        <h2>Para a daily</h2>
+        <p id="daily-desde"></p>
+        <button id="daily-passou" title="Limpa o registro e começa o da próxima daily">Passou a daily</button>
+      </div>
+      <div id="daily-corpo" class="relatorio"></div>
+      <form id="daily-nova" class="linha-nova">
+        <input id="daily-texto" placeholder="Anote algo para contar na daily" aria-label="Nova anotação para a daily" required maxlength="300">
+        <button>Anotar</button>
+      </form>
+    </section>
+  </div>
+</main>
+
+<dialog id="editor" class="janela" aria-label="Editar tarefa">
+  <div class="barra"><h2>Editar tarefa</h2></div>
+  <form method="dialog">
+    <label>Tarefa <input id="ed-titulo" required maxlength="200"></label>
+    <label>Estimativa em minutos (opcional) <input id="ed-min" type="number" min="1" max="600"></label>
+    <button id="ed-livre" value="livre" formnovalidate>Não fiz esta: passar os pomodoros de hoje para livre</button>
+    <div class="acoes">
+      <button value="salvar" class="principal">Salvar</button>
+      <button value="cancelar" formnovalidate>Cancelar</button>
+      <button value="excluir" class="perigo" formnovalidate>Excluir</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="fechamento" class="janela" aria-label="Fechamento do dia">
+  <div class="barra"><h2>Fechamento do dia</h2><p></p><label>Dia <input id="fe-dia" type="date" required></label></div>
+  <div id="fe-corpo" class="relatorio"></div>
+  <form method="dialog" class="acoes">
+    <button type="button" id="fe-copiar" class="principal">Copiar em Markdown</button>
+    <button>Fechar</button>
+  </form>
+</dialog>
+<div id="aviso" role="status"><span></span><button hidden>Desfazer</button></div>
+<script src="idioma.js"></script>
+<script src="demo.js"></script>
+<script src="logica.js"></script>
+<script src="cena.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

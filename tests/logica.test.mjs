@@ -1,0 +1,78 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+
+const ler = (nome) => readFileSync(new URL(`../web/${nome}`, import.meta.url), "utf8");
+const puro = (x) => JSON.parse(JSON.stringify(x));
+
+function carregar(idioma = "pt", arquivos = ["idioma.js", "demo.js", "logica.js"]) {
+  const contexto = vm.createContext({
+    location: { search: `?demo&lang=${idioma}`, protocol: "http:", hostname: "localhost" },
+    localStorage: { getItem: () => null }, navigator: { language: "en-US" }, URL, URLSearchParams, structuredClone,
+  });
+  const nomes = "T, INGLES, DEMO, respostaDemo, configurarCards, cardDe, urlCard, nomeAssunto, compararPrs, situacaoMeu, plural";
+  return vm.runInContext(`${arquivos.map(ler).join("\n")}\n({ ${nomes} })`, contexto);
+}
+
+test("card só existe com prefixo configurado", () => {
+  const { configurarCards, cardDe, urlCard, nomeAssunto } = carregar();
+  assert.equal(cardDe("feat(PROJ-12): x"), null);
+  configurarCards({ prefixos: ["PROJ", "OPS"], urlCard: "https://example.com/{card}" });
+  assert.equal(cardDe("feat(proj-12): x"), "PROJ-12");
+  assert.equal(cardDe("XPROJ-12 e UTF-8"), null);
+  assert.equal(urlCard("OPS-3"), "https://example.com/OPS-3");
+  assert.equal(nomeAssunto("feat(PROJ-1): limitar tentativas"), "Limitar tentativas");
+  assert.equal(nomeAssunto("[OPS-3] trocar chave"), "Trocar chave");
+});
+
+test("PR avisa uma vez por motivo e de novo quando a marca muda", () => {
+  const { compararPrs } = carregar();
+  const pr = (commit) => ({ revisar: [], meus: [{ url: "u", ci: "FAILURE", commit, mudancasPedidasEm: null }] });
+  const primeira = compararPrs(null, pr("a"));
+  assert.equal(primeira.novidades.length, 0);
+  assert.equal(compararPrs(primeira.depois, pr("a")).novidades.length, 0);
+  const mudou = compararPrs(primeira.depois, pr("b"));
+  assert.deepEqual(puro(mudou.novidades.map((n) => n.motivo)), ["ci"]);
+  assert.deepEqual(puro(mudou.depois.novos), { u: ["ci"] });
+});
+
+test("conflito vem antes de aprovação", () => {
+  const { situacaoMeu } = carregar();
+  assert.equal(situacaoMeu({ conflito: true, revisao: "APPROVED", ci: "SUCCESS", mergeavel: false })[1], "agir");
+  assert.equal(situacaoMeu({ revisao: "APPROVED", ci: "SUCCESS", mergeavel: true })[1], "pronto");
+});
+
+test("todo texto da interface tem tradução", () => {
+  const { INGLES } = carregar();
+  const falta = new Set();
+  for (const nome of ["app.js", "cena.js", "logica.js"]) {
+    const codigo = ler(nome);
+    for (const [, , texto] of codigo.matchAll(/\b[TM]\((["'])(.*?)\1/g)) if (!INGLES[texto]) falta.add(texto);
+    for (const [, texto] of codigo.matchAll(/plural\([^()]*(?:\([^()]*\))?[^()]*, "(\w+)"\)/g)) if (!INGLES[texto] && texto !== "pomodoro") falta.add(texto);
+  }
+  const pagina = ler("index.html").split("<body>")[1];
+  for (const [, texto] of pagina.matchAll(/>([^<>]*[A-Za-zÀ-ú]{2}[^<>]*)</g)) if (!INGLES[texto.trim()]) falta.add(texto.trim());
+  for (const [, , texto] of pagina.matchAll(/(title|placeholder|aria-label)="([^"]+)"/g)) if (!INGLES[texto]) falta.add(texto);
+  for (const igual of ["min", "Pomodoro", "h"]) falta.delete(igual);
+  assert.deepEqual([...falta], []);
+});
+
+test("tradução mantém os mesmos valores do original", () => {
+  const { INGLES, T } = carregar("en");
+  const valores = (s) => (s.match(/\{\w+\}/g) ?? []).sort();
+  for (const [pt, en] of Object.entries(INGLES)) assert.deepEqual(valores(en), valores(pt), pt);
+  assert.equal(T("há {n} dias", { n: 3 }), "3 days ago");
+});
+
+test("demo responde às rotas e guarda só na memória", async () => {
+  const { DEMO, respostaDemo } = carregar("en");
+  assert.equal(DEMO, true);
+  for (const rota of ["/api/config", "/api/prs", "/api/sessoes", "/api/daily?desde=0", "/api/revisados?dia=2000-01-01"]) {
+    assert.equal((await respostaDemo(rota)).ok, true, rota);
+  }
+  const { corpo } = await respostaDemo("/api/dados");
+  const gravado = await respostaDemo("/api/dados", { method: "PUT", body: JSON.stringify({ ...corpo, horasPorDia: 3 }) });
+  assert.equal(gravado.corpo.versao, corpo.versao + 1);
+  assert.equal((await respostaDemo("/api/dados")).corpo.horasPorDia, 3);
+});

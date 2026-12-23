@@ -1,0 +1,10 @@
+{
+  "github": {
+    "ativo": true,
+    "orgs": ["your-org"]
+  },
+  "cards": {
+    "prefixos": ["PROJ"],
+    "url": "https://your-company.example/browse/{card}"
+  }
+}
