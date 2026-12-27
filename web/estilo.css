@@ -123,6 +123,8 @@ select.situacao { appearance: none; field-sizing: content; padding-right: 26px; 
 select.situacao option { background: var(--escuro); color: var(--texto); }
 .situacao.pausado { background-color: var(--amarelo); color: var(--escuro); }
 .situacao.deploy { background-color: var(--laranja); color: var(--escuro); }
+.situacao.mergeado { background-color: var(--laranja); color: var(--escuro); }
+.situacao.publicado { background-color: var(--verde); color: var(--escuro); }
 .situacao.execucao { background-color: var(--ciano); color: var(--escuro); animation: piscar 1.6s steps(1) infinite; }
 @keyframes piscar { 50% { background-color: var(--azul); } }
 .novo { padding: 0 8px; border: 0; background: var(--amarelo); color: var(--escuro); font: inherit; }

@@ -1,86 +1,105 @@
 # Nekomachi 猫町
 
-**A pixel city for your dev day.** [Leia em português](README.pt-BR.md)
+**Uma cidade em pixel art para o seu dia de dev.** [Read in English](README.en.md)
 
-![The city at night: buildings with lit windows, a cat on a roof and a pomodoro clock](docs/nekomachi.gif)
+![A cidade à noite: prédios com janelas acesas, um gato no telhado e o relógio do pomodoro](docs/nekomachi.gif)
 
-Nekomachi (*cat town* in Japanese) is a local board for developers. Each task is a city block, its windows light up as you work, and a cat patrols the roofs while you focus and naps on your breaks.
+Nekomachi (*cidade dos gatos*, em japonês) é um painel local para devs. Cada tarefa é um quarteirão, as janelas acendem conforme você trabalha, e um gato patrulha os telhados durante o foco e dorme na pausa.
 
-Behind the scene, it brings together what you need to decide what to do now:
+## Funcionalidades
 
-- **Tasks and pomodoro**, with estimates and time spent per task.
-- **Pull requests** that ask for your review directly, and your own PRs with CI, conflicts and unresolved comments. It notifies you when something changes.
-- **Daily notes** built from your tasks, PRs and reviews since the last daily.
-- **Day wrap-up** you can copy as Markdown.
-- **Coding agents:** tasks with an active Claude Code or Codex session are marked as running.
-- **Unlocks:** lanterns, a second cat and cherry trees arrive with your first days of focus.
+**Tarefas e foco**
 
-The interface is available in English and Portuguese.
+- **Tarefas de hoje e para depois**, com estimativa, tempo gasto e ordem que você arrasta. A meta de horas mostra quanto do dia ainda está livre.
+- **Pomodoro** ligado a uma tarefa ou livre, com duração à sua escolha, música no foco e aviso no fim.
+- **Cidade que cresce:** lanternas, um segundo gato e cerejeiras chegam nos primeiros dias de foco.
 
-## Try the demo
+**Pull requests e cards**
 
-Open `web/index.html` in your browser. It uses made-up data and saves none of your changes to the board.
+- **PRs para revisar**, só os pedidos feitos diretamente a você, e **os seus PRs**, com CI, conflitos e comentários não resolvidos. Ele avisa quando algo muda.
+- **Do PR ao deploy:** a tarefa com card mostra se os seus PRs estão abertos, mergeados ou em produção, e em qual versão.
+- **Agentes de código:** a tarefa com sessão recente do Claude Code ou do Codex aparece em execução.
 
-## Run it
+**Resumos**
 
-You need Python 3.11 or newer. There are no packages to install.
+- **Para a daily:** tarefas, PRs, revisões e anotações desde a última, agrupados por card.
+- **Fechamento do dia:** o que foi concluído, revisado e continua aberto, para copiar em Markdown.
+
+**Aparência**
+
+- Temas Tokyo Night e Dracula.
+
+A interface tem português e inglês.
+
+## Ver a demo
+
+Abra `web/index.html` no navegador. Ela usa dados fictícios e não salva o que você mudar no painel.
+
+## Usar
+
+Precisa de Python 3.11 ou mais novo. Não há pacotes para instalar.
 
 ```bash
 python3 nekomachi.py
 ```
 
-It opens `http://localhost:7700`. For the pull requests, install the [GitHub CLI](https://cli.github.com) and run `gh auth login`.
+Ele abre `http://localhost:7700`. Para os pull requests, instale o [GitHub CLI](https://cli.github.com) e rode `gh auth login`.
 
-## Configure
+## Configurar
 
-Optional. Copy `config.example.json` to `config.json`, edit it and restart:
+Opcional. Copie `config.example.json` para `config.json`, edite e reinicie:
 
-| Key | What it does | Without it |
+| Chave | O que faz | Sem ela |
 |---|---|---|
-| `github.ativo` | `false` hides everything about PRs | `true` |
-| `github.orgs` | Only looks at PRs from these organizations | All the repositories you can access |
-| `cards.prefixos` | Issue prefixes, such as `PROJ` for `PROJ-123` | No card detection, and no agent session is read |
-| `cards.url` | Issue address, with `{card}` where the key goes | Cards have no link |
+| `github.ativo` | `false` esconde tudo sobre PRs | `true` |
+| `github.orgs` | Busca só PRs dessas organizações | Todos os repositórios a que você tem acesso |
+| `github.deploys` | Liga o repositório ao nome do workflow que publica em produção a cada release, como `{"loja": "Deploy"}` | O card para em "mergeado" |
+| `cards.prefixos` | Prefixos dos cards, como `PROJ` em `PROJ-123` | Nenhum card é reconhecido e nenhuma sessão de agente é lida |
+| `cards.url` | Endereço do card, com `{card}` no lugar do código | Cards sem link |
 
-## Privacy
+## Privacidade
 
-- Your tasks stay in `dados.json`, on your machine. There is no account and no telemetry.
-- The server only listens on `127.0.0.1` and rejects requests for any other host.
-- GitHub is queried through your own `gh` login, and only to read.
-- With `cards.prefixos` set, it reads local Claude Code and Codex session files from the last hour to find which card each one is about. Nothing from them is sent anywhere.
+- As tarefas ficam no `dados.json`, na sua máquina. Não há conta nem telemetria.
+- O servidor só atende em `127.0.0.1` e recusa pedidos para outro host.
+- O GitHub é consultado com o seu login do `gh`, só para leitura.
+- Com `cards.prefixos` preenchido, ele lê os arquivos locais das sessões do Claude Code e do Codex da última hora, para saber de qual card cada uma trata. Nada deles é enviado.
 
-## How it works
+## Como funciona
 
-A Python server using only the standard library, and a page in plain JavaScript with no build step. The code and its comments are in Portuguese.
+Um servidor em Python só com a biblioteca padrão e uma página em JavaScript puro, sem etapa de build.
 
-| File | Role |
+| Arquivo | Papel |
 |---|---|
-| `nekomachi.py` | Server, data file and GitHub queries |
-| `sessoes.py` | Reads agent sessions, only the lines added since the last read |
-| `web/cena.js` | Draws the city on a canvas |
-| `web/app.js` | Board, pomodoro, PRs and daily |
-| `web/logica.js` | Rules with no screen or network |
-| `web/idioma.js` | Translations |
-| `web/demo.js` | Made-up data for the demo |
+| `nekomachi.py` | Servidor, arquivo de dados e consultas ao GitHub |
+| `sessoes.py` | Lê as sessões dos agentes, só as linhas novas desde a última leitura |
+| `rastreio.py` | Acompanha os PRs de cada card até a release |
+| `web/cena.js` | Desenha a cidade em um canvas |
+| `web/app.js` | Painel, pomodoro, PRs e daily |
+| `web/logica.js` | Regras sem tela nem rede |
+| `web/idioma.js` | Traduções |
+| `web/demo.js` | Dados fictícios da demo |
 
-Some decisions:
+Algumas decisões:
 
-- **Two tabs never overwrite each other.** Every save carries a version; an old one is refused and the tab reloads.
-- **A crash does not corrupt the data.** The file is written aside and then swapped in.
-- **The clock does not drift in background tabs.** The timer runs in a worker, and elapsed time comes from the start time.
-- **Reduced motion is respected.** The scene stands still if your system asks for it.
+- **Uma aba não apaga o que a outra gravou.** Cada gravação leva uma versão; a antiga é recusada e a aba recarrega.
+- **Uma queda não corrompe os dados.** O arquivo é escrito à parte e só depois trocado.
+- **O relógio não atrasa em segundo plano.** O timer roda em um worker, e o tempo é contado pela hora de início.
+- **"Em PROD" exige prova.** O commit do merge precisa estar em uma release cujo workflow terminou bem. A tarefa nunca é concluída sozinha.
+- **Movimento reduzido é respeitado.** A cena fica parada se o sistema pedir.
 
-## Tests
+## Testes
 
 ```bash
 python3 -m unittest discover tests
 node --test tests/logica.test.mjs
 ```
 
-## Limits
+## Limites
 
-Only tested on Linux with Chrome so far. When the browser blocks sound, the fallback uses `pw-play` or `aplay`, which are Linux tools.
+O rastreio procura o card na branch ou no título dos seus PRs, só entende deploy feito por release do GitHub e não percebe rollback.
 
-## License
+Por enquanto, só foi testado no Linux com Chrome. Quando o navegador bloqueia o som, a alternativa usa `pw-play` ou `aplay`, que são do Linux.
 
-[MIT](LICENSE). The fonts [VT323](web/fontes/VT323-OFL.txt) and [Pixelify Sans](web/fontes/PixelifySans-OFL.txt) use the SIL Open Font License. The focus tune is an original arrangement of *Korobeiniki*, a 19th-century Russian folk song in the public domain.
+## Licença
+
+[MIT](LICENSE). As fontes [VT323](web/fontes/VT323-OFL.txt) e [Pixelify Sans](web/fontes/PixelifySans-OFL.txt) usam a SIL Open Font License. A música do foco é um arranjo próprio de *Korobeiniki*, canção popular russa do século XIX em domínio público.

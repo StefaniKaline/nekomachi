@@ -60,6 +60,10 @@ const respostaDemo = (() => {
     "/api/config": () => ({ github: true, prefixos: ["CAT"], urlCard: "https://example.com/browse/{card}" }),
     "/api/dados": () => dados,
     "/api/prs": () => ({ ...prs, buscadoEm: Date.now() }),
+    "/api/rastreio": () => ({
+      "CAT-42": [{ repo: "shop-api", numero: 131, titulo: prs.meus[0].titulo, url: url("shop-api", 131), estado: "aberto", versao: null, temDeploy: true }],
+      "CAT-51": [{ repo: "shop-web", numero: 84, titulo: "docs(CAT-51)", url: url("shop-web", 84), estado: "publicado", versao: "v1.8.0", temDeploy: true }],
+    }),
     "/api/revisados": (p) => (p.get("dia") === dia(abertura) ? revisados : []),
     "/api/daily": (p) => (Number(p.get("desde")) < abertura ? { meus: abertos, revisados } : { meus: [], revisados: [] }),
     "/api/sessoes": () => [{

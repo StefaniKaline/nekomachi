@@ -11,6 +11,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import nekomachi
+import rastreio
 import sessoes
 
 
@@ -29,13 +30,14 @@ class Config(ComPasta):
 
     def test_sem_arquivo_usa_o_padrao(self):
         self.assertEqual(nekomachi.ler_config(self.pasta / "nada.json"),
-                         {"orgs": [], "github": True, "prefixos": [], "urlCard": None})
+                         {"orgs": [], "github": True, "deploys": {}, "prefixos": [], "urlCard": None})
 
     def test_exemplo_do_repositorio_e_valido(self):
         nekomachi.ler_config(nekomachi.PASTA / "config.example.json")
 
     def test_recusa_valores_invalidos(self):
         for ruim in ({"github": {"orgs": ["a b"]}}, {"github": {"orgs": "acme"}}, {"github": {"ativo": "false"}},
+                     {"github": {"deploys": ["loja"]}}, {"github": {"deploys": {"loja": 1}}},
                      {"cards": {"prefixos": ["A|B"]}}, {"cards": {"url": "javascript:alert(1)//{card}"}},
                      {"cards": {"url": "https://example.com/"}}, []):
             with self.subTest(ruim), self.assertRaises(ValueError):
@@ -93,6 +95,48 @@ class Servidor(ComPasta):
         for caminho in ("/config.json", "/dados.json", "/../nekomachi.py"):
             with self.subTest(caminho):
                 self.assertEqual(self.pedir("GET", caminho)[0], 404)
+
+
+class Rastreio(unittest.TestCase):
+    def setUp(self):
+        rastreio.contidos.clear()
+        rastreio.publicados.clear()
+
+    def pr(self, numero, branch, titulo="x", estado="MERGED"):
+        return {"number": numero, "title": titulo, "url": f"u{numero}", "state": estado, "headRefName": branch,
+                "mergedAt": "2026-01-01T00:00:00Z", "mergeCommit": {"oid": "abc"},
+                "repository": {"name": "loja", "nameWithOwner": "acme/loja"}}
+
+    def listar(self, prs, execucoes=(), contem=(), deploys=None):
+        def rest(caminho, **_):
+            if "/compare/" in caminho:
+                return {"status": "ahead" if caminho.rsplit("...")[-1] in contem else "behind"}
+            return {"total_count": len(execucoes), "workflow_runs": [
+                {"name": nome, "head_sha": sha, "head_branch": tag, "created_at": em} for nome, sha, tag, em in execucoes]}
+        return rastreio.listar(["PROJ-1"], {"loja": "Deploy"} if deploys is None else deploys, lambda f: f,
+                               lambda _: {"b0": {"nodes": prs}, "t0": {"nodes": prs}}, rest)["PROJ-1"]
+
+    def test_so_conta_card_na_branch_ou_no_titulo(self):
+        prs = [self.pr(1, "proj-1-busca"), self.pr(2, "b", "feat(PROJ-1): x"), self.pr(3, "PROJ-12-outro"),
+               self.pr(4, "b", "cita nada"), self.pr(5, "PROJ-1-x", estado="CLOSED")]
+        self.assertEqual([p["numero"] for p in self.listar(prs, deploys={})], [1, 2])
+
+    def test_publicado_e_a_primeira_release_com_o_commit(self):
+        execucoes = [("Deploy", "s3", "v3", "2026-01-04"), ("Deploy", "s2", "v2", "2026-01-03"),
+                     ("Testes", "s2", "v2", "2026-01-03"), ("Deploy", "s1", "v1", "2026-01-02")]
+        [pr] = self.listar([self.pr(1, "PROJ-1-x")], execucoes, contem=("s2", "s3"))
+        self.assertEqual((pr["estado"], pr["versao"]), ("publicado", "v2"))
+
+    def test_outro_workflow_ou_release_sem_o_commit_nao_prova_deploy(self):
+        execucoes = [("Testes", "s2", "v2", "2026-01-03"), ("Deploy", "s1", "v1", "2026-01-02")]
+        [pr] = self.listar([self.pr(1, "PROJ-1-x")], execucoes, contem=("s2",))
+        self.assertEqual((pr["estado"], pr["versao"]), ("mergeado", None))
+
+    def test_recusa_card_fora_dos_prefixos(self):
+        with mock.patch.dict(nekomachi.config, prefixos=["PROJ"]):
+            for ruim in ('PROJ-1" x', "OPS-1", ""):
+                with self.subTest(ruim), self.assertRaises(ValueError):
+                    nekomachi.rastrear([ruim], False)
 
 
 class Sessoes(ComPasta):
