@@ -157,6 +157,8 @@ const INGLES = {
   "Nada aberto.": "Nothing open.",
   "Nada registrado.": "Nothing logged.",
   "Não consegui buscar os PRs, e eles ficam fora da cópia: {erro}": "Couldn't fetch the PRs, so they are left out of the copy: {erro}",
+  "Copiar": "Copy",
+  "Copiar {texto}": "Copy {texto}",
   "Copiado!": "Copied!",
   "Não consegui copiar": "Couldn't copy",
   "Mergeei": "Merged",

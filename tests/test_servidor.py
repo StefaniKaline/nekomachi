@@ -3,6 +3,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from datetime import datetime
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -137,6 +138,17 @@ class Rastreio(unittest.TestCase):
             for ruim in ('PROJ-1" x', "OPS-1", ""):
                 with self.subTest(ruim), self.assertRaises(ValueError):
                     nekomachi.rastrear([ruim], False)
+
+
+class Revisados(unittest.TestCase):
+    def test_traz_o_autor_do_pr(self):
+        def pr(numero, autor):
+            return {"number": numero, "title": "x", "url": "u", "author": autor, "repository": {"name": "loja"},
+                    "reviews": {"nodes": [{"submittedAt": f"2026-01-02T0{numero}:00:00+00:00", "state": "APPROVED"}]}}
+        resposta = {"search": {"pageInfo": {"hasNextPage": False}, "nodes": [pr(1, {"login": "bia"}), pr(2, None)]}}
+        inicio, fim = (datetime.fromisoformat(f"2026-01-0{d}T00:00:00+00:00") for d in (2, 3))
+        with mock.patch.object(nekomachi, "consultar_github", return_value=resposta), mock.patch.object(nekomachi, "usuario", "eu"):
+            self.assertEqual([p["autor"] for p in nekomachi.revisados_entre(inicio, fim)], ["bia", "?"])
 
 
 class Sessoes(ComPasta):
