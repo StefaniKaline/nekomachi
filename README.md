@@ -2,7 +2,7 @@
 
 **Uma cidade em pixel art para o seu dia de dev.** [Read in English](README.en.md)
 
-![A cidade à noite: prédios com janelas acesas, um gato no telhado e o relógio do pomodoro](docs/nekomachi.gif)
+![A cidade à noite com o pomodoro rodando e, embaixo, um card que passa de esperando deploy para em PROD](docs/nekomachi.gif)
 
 Nekomachi (*cidade dos gatos*, em japonês) é um painel local para devs. Cada tarefa é um quarteirão, as janelas acendem conforme você trabalha, e um gato patrulha os telhados durante o foco e dorme na pausa.
 

@@ -20,6 +20,21 @@ function el(tag, props = {}, ...filhos) {
 }
 const link = (texto, href) => el("a", { href, target: "_blank", rel: "noopener", textContent: texto });
 const linkCard = (card) => (urlCard(card) ? link(card, urlCard(card)) : el("span", { textContent: card }));
+function botaoCopiar(texto) {
+  return el("button", {
+    type: "button", className: "quieto", textContent: T("Copiar"), ariaLabel: T("Copiar {texto}", { texto }),
+    onclick: async () => {
+      try {
+        await navigator.clipboard.writeText(texto);
+        avisar(T("Copiado!"));
+      } catch {
+        avisar(T("Não consegui copiar"));
+      }
+    },
+  });
+}
+// Redesenhar a lista agora atrapalharia quem está arrastando, usando um campo dela ou selecionando texto.
+const listaEmUso = () => arrastada || document.activeElement?.closest(".lista") || !getSelection().isCollapsed;
 const feitaHoje = (t) => t.feitaEm && chaveDia(t.feitaEm) === chaveDia(Date.now());
 const daLista = (lista) => dados.tarefas.filter((t) => t.lista === lista && !t.feitaEm);
 
@@ -470,6 +485,7 @@ function itemTarefa(t) {
     el("div", { className: "meio" }, el("div", { className: "titulo", textContent: t.titulo }), detalhe));
   li.dataset.id = t.id;
   if (t.id === ultimaNova) li.classList.add("nova");
+  detalhe.append(botaoCopiar(t.titulo));
   if (t.feitaEm) {
     li.classList.add("feita");
     return li;
@@ -500,13 +516,15 @@ function itemTarefa(t) {
     document.querySelector(`.pega[data-id="${t.id}"]`)?.focus();
   };
   li.prepend(pega);
-  li.draggable = true;
+  // Só o puxador arrasta, para o texto da tarefa poder ser selecionado.
+  pega.onpointerdown = () => { li.draggable = true; };
+  pega.onpointerup = () => { li.draggable = false; };
   li.ondragstart = (e) => {
     arrastada = t.id;
     e.dataTransfer.setData("text/plain", t.titulo);
     li.classList.add("arrastando");
   };
-  li.ondragend = () => { arrastada = null; li.classList.remove("arrastando"); };
+  li.ondragend = () => { arrastada = null; li.draggable = false; li.classList.remove("arrastando"); };
   li.ondragover = (e) => { if (arrastada) e.preventDefault(); };
   li.ondrop = (e) => {
     e.preventDefault();
@@ -633,6 +651,7 @@ function itemPr(pr, meu, novos = []) {
     card ? linkCard(card) : null,
     meu ? null : el("span", { textContent: T("por {autor}", { autor: pr.autor }) }),
     el("span", { textContent: T("atualizado {quando}", { quando: haQuanto(pr.atualizadoEm) }) }));
+  detalhe.append(botaoCopiar(pr.titulo));
   if (!meu) {
     const jaTem = dados.tarefas.some((t) => t.url === pr.url && !t.feitaEm);
     detalhe.append(el("button", {
@@ -690,7 +709,7 @@ async function carregarRastreio(forcar = false) {
     if (!ok) throw new Error(corpo.erro);
     if (cards !== cardsBuscados) return;
     rastreio = corpo;
-    if (!arrastada && !document.activeElement?.closest(".lista")) desenhar();
+    if (!listaEmUso()) desenhar();
   } catch (erro) {
     // Mantém o último estado conhecido; a próxima busca tenta de novo.
     console.error("Falha ao acompanhar os cards:", erro);
@@ -705,7 +724,7 @@ async function carregarSessoes() {
   } catch {
     sessoes = [];
   }
-  if (dados && !arrastada && !document.activeElement?.closest(".lista")) desenhar();
+  if (dados && !listaEmUso()) desenhar();
 }
 
 /* Fechamento do dia: sai dos dados do painel e do GitHub; só as tarefas abertas precisam ser guardadas. */
@@ -745,13 +764,14 @@ function textoFechamento(f) {
   const item = (marca) => (t) => `${marca} ${t.titulo}${t.extra ? ` (${t.extra})` : ""}`;
   return [`## ${T("Fechamento: {data}", { data })}`, "", `**${T("Foco")}:** ${f.foco}`,
     ...parte(T("Concluídas"), f.feitas.map(item("-"))),
-    ...parte(T("PRs revisados"), (f.revisados ?? []).map((p) => `- [${p.repo} #${p.numero}](${p.url}) ${p.titulo}: ${T(RESULTADO[p.resultado] ?? "revisado")}`)),
+    ...parte(T("PRs revisados"), (f.revisados ?? []).map((p) => `- [${p.repo} #${p.numero}](${p.url}) ${p.titulo}${p.autor ? `, ${porAutor(p)}` : ""}: ${T(RESULTADO[p.resultado] ?? "revisado")}`)),
     ...parte(T("Continuam abertas"), f.abertas.map(item("- [ ]"))),
   ].join("\n");
 }
 
 const linhaRelatorio = (t, ...resto) => el("li", {}, t.titulo, t.extra ? el("span", { className: "extra", textContent: ` (${t.extra})` }) : null, ...resto);
-const linhaPr = (p, resultado) => el("li", {}, link(`${p.repo} #${p.numero}`, p.url), ` ${p.titulo}`, el("span", { className: "extra", textContent: ` (${resultado})` }));
+const porAutor = (p) => (p.autor ? T("por {autor}", { autor: p.autor }) : "");
+const linhaPr = (p, resultado) => el("li", {}, link(`${p.repo} #${p.numero}`, p.url), ` ${p.titulo}`, el("span", { className: "extra", textContent: ` (${[porAutor(p), resultado].filter(Boolean).join(", ")})` }));
 
 function desenharFechamento(estado = "") {
   const f = fechamento;
@@ -875,7 +895,7 @@ function itemAssunto(a) {
   const fatos = [
     ...a.tarefas.map((x) => [x[0].toUpperCase() + x.slice(1)]),
     ...Object.entries(a.prs).map(([verbo, lista]) => [`${verbo} `,
-      ...lista.flatMap((p, i) => [i ? ", " : "", Object.assign(link(`${p.repo} #${p.numero}`, p.url), { title: p.titulo })])]),
+      ...lista.flatMap((p, i) => [i ? ", " : "", Object.assign(link(`${p.repo} #${p.numero}`, p.url), { title: p.titulo }), p.autor ? ` ${porAutor(p)}` : ""])]),
   ];
   return el("li", {},
     el("div", {}, a.card ? linkCard(a.card) : null, a.card && a.nome ? " " : null, a.nome),
@@ -1002,7 +1022,7 @@ window.addEventListener("focus", carregarDados);
 // Num worker, porque o navegador atrasa em até 1 min os timers de aba em segundo plano.
 const relogio = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 1000)"])));
 relogio.onmessage = tique;
-setInterval(() => { if (dados && !arrastada && !document.activeElement?.closest(".lista")) desenhar(); }, 60000);
+setInterval(() => { if (dados && !listaEmUso()) desenhar(); }, 60000);
 setInterval(() => { carregarPrs(); carregarRastreio(); carregarDaily(); }, 5 * 60000);
 setInterval(carregarSessoes, 30000);
 document.addEventListener("visibilitychange", carregarSessoes);

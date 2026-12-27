@@ -2,7 +2,7 @@
 
 **A pixel city for your dev day.** [Leia em português](README.md)
 
-![The city at night: buildings with lit windows, a cat on a roof and a pomodoro clock](docs/nekomachi.gif)
+![The city at night with a pomodoro running and, below, a card going from waiting for deploy to in production](docs/nekomachi.en.gif)
 
 Nekomachi (*cat town* in Japanese) is a local board for developers. Each task is a city block, its windows light up as you work, and a cat patrols the roofs while you focus and naps on your breaks.
 

@@ -64,7 +64,7 @@ query($busca: String!, $nick: String!, $depois: String) {
   search(query: $busca, type: ISSUE, first: 100, after: $depois) {
     pageInfo { hasNextPage endCursor }
     nodes { ... on PullRequest {
-      number title url repository { name }
+      number title url author { login } repository { name }
       reviews(last: 50, author: $nick) { nodes { submittedAt state } }
     } }
   }
@@ -222,7 +222,8 @@ def revisados_entre(inicio, fim):
             if do_dia:
                 ultimo = max(do_dia, key=lambda r: r["submittedAt"])
                 achados.append({"repo": pr["repository"]["name"], "numero": pr["number"], "titulo": pr["title"],
-                                "url": pr["url"], "resultado": ultimo["state"], "em": ultimo["submittedAt"]})
+                                "url": pr["url"], "autor": (pr["author"] or {}).get("login", "?"),
+                                "resultado": ultimo["state"], "em": ultimo["submittedAt"]})
         if not resultado["pageInfo"]["hasNextPage"]:
             return sorted(achados, key=lambda p: p["em"])
         pagina = {"depois": resultado["pageInfo"]["endCursor"]}

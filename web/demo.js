@@ -23,6 +23,7 @@ const respostaDemo = (() => {
     horasPorDia: 6,
     tarefas: [
       tarefa("d1", em("CAT-42 Busca por nome na loja", "CAT-42 Search the shop by name"), 120, 50),
+      tarefa("d6", em("CAT-35 Frete grátis acima de R$ 100", "CAT-35 Free shipping over $100"), 45, 40, { situacao: "deploy" }),
       tarefa("d2", em("CAT-37 Corrigir total do carrinho", "CAT-37 Fix the cart total"), 60, 55, { feitaEm: abertura - MIN }),
       tarefa("d3", em("Revisar PRs do time", "Review the team's PRs"), 45, 25, { situacao: "pausado" }),
       tarefa("d4", em("Estudar índices no Postgres", "Study Postgres indexes"), 60, 0),
@@ -36,7 +37,7 @@ const respostaDemo = (() => {
       { em: abertura - 2000, tarefaId: "d2" },
       { em: abertura - 1000, tarefaId: "d1" },
     ],
-    porDia: { [dia(abertura)]: { d1: 25 * 60, d2: 55 * 60, d3: 25 * 60 } },
+    porDia: { [dia(abertura)]: { d1: 25 * 60, d2: 55 * 60, d3: 25 * 60, d6: 40 * 60 } },
     daily: { desde: abertura - 24 * HORA, notas: [{ id: "n1", texto: em("Pedir acesso ao ambiente de testes", "Ask for access to the test environment") }] },
   };
 
@@ -52,7 +53,7 @@ const respostaDemo = (() => {
   };
   const revisados = [{
     repo: "shop-api", numero: 125, titulo: em("chore: atualizar dependências", "chore: update dependencies"),
-    url: url("shop-api", 125), resultado: "APPROVED", em: ha(HORA),
+    url: url("shop-api", 125), autor: "bia-dev", resultado: "APPROVED", em: ha(HORA),
   }];
   const abertos = prs.meus.map(({ repo, numero, titulo, url: endereco }) => ({ repo, numero, titulo, url: endereco, resultado: "aberto" }));
 
@@ -62,7 +63,10 @@ const respostaDemo = (() => {
     "/api/prs": () => ({ ...prs, buscadoEm: Date.now() }),
     "/api/rastreio": () => ({
       "CAT-42": [{ repo: "shop-api", numero: 131, titulo: prs.meus[0].titulo, url: url("shop-api", 131), estado: "aberto", versao: null, temDeploy: true }],
-      "CAT-51": [{ repo: "shop-web", numero: 84, titulo: "docs(CAT-51)", url: url("shop-web", 84), estado: "publicado", versao: "v1.8.0", temDeploy: true }],
+      "CAT-35": [
+        { repo: "shop-api", numero: 119, titulo: "feat(CAT-35)", url: url("shop-api", 119), estado: "publicado", versao: "v2.4.0", temDeploy: true },
+        { repo: "shop-web", numero: 84, titulo: "feat(CAT-35)", url: url("shop-web", 84), estado: "publicado", versao: "v1.8.0", temDeploy: true },
+      ],
     }),
     "/api/revisados": (p) => (p.get("dia") === dia(abertura) ? revisados : []),
     "/api/daily": (p) => (Number(p.get("desde")) < abertura ? { meus: abertos, revisados } : { meus: [], revisados: [] }),
