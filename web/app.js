@@ -5,6 +5,8 @@ const $ = (id) => document.getElementById(id);
 let dados = null;
 let prs = null;
 let sessoes = [];
+let rastreio = {};
+let cardsBuscados = "";
 let comGithub = true;
 let ultimaNova = null;
 let arrastada = null;
@@ -420,14 +422,24 @@ function excluir(t) {
   avisar(T("Tarefa excluída."), () => { dados.tarefas.splice(posicao, 0, t); salvar(); });
 }
 
-/* Sem escolha manual (situacao nula), a marca segue as sessões do Claude e do Codex. */
+/* Sem escolha manual (situacao nula), a marca segue as sessões do Claude e do Codex e, sem sessão, os PRs do card. */
 const SITUACOES = { "": M("automático"), execucao: M("em execução"), pausado: M("pausado"), deploy: M("esperando deploy"), concluido: M("concluído") };
+
+const prsDoCard = (t) => rastreio[cardDe(t.titulo)] ?? [];
+const estadoDe = (t) => estadoDoCard(prsDoCard(t));
+const manualDe = (t) => situacaoManual(t.situacao, estadoDe(t));
+function textoSituacao(t) {
+  const manual = manualDe(t);
+  return manual ? T(SITUACOES[manual]) : estadoDe(t) ? T(ESTADOS_CARD[estadoDe(t)]) : "";
+}
+const linkRastreio = (p) => link(`${p.repo} #${p.numero}: ${T(ESTADOS_CARD[p.estado])}${p.versao ? ` (${p.versao})` : ""}`, p.url);
 
 function seletorSituacao(t) {
   const onde = emExecucao(t);
-  const atual = t.situacao ?? (onde ? "execucao" : "");
-  const s = el("select", { className: `situacao ${atual}`, title: onde || T("Mudar status"), ariaLabel: T("Status de {titulo}", { titulo: t.titulo }) },
-    ...Object.entries(SITUACOES).map(([value, nome]) => el("option", { value, textContent: value || atual ? T(nome) : "status" })));
+  const estado = estadoDe(t);
+  const atual = manualDe(t) ?? (onde ? "execucao" : "");
+  const s = el("select", { className: `situacao ${atual || estado || ""}`, title: onde || T("Mudar status"), ariaLabel: T("Status de {titulo}", { titulo: t.titulo }) },
+    ...Object.entries(SITUACOES).map(([value, nome]) => el("option", { value, textContent: value || atual ? T(nome) : estado ? T(ESTADOS_CARD[estado]) : "status" })));
   s.value = atual;
   s.onchange = () => {
     if (s.value === "concluido") return concluir(t, s);
@@ -451,7 +463,8 @@ function itemTarefa(t) {
     n ? el("span", { className: "tomates", title: plural(n, "pomodoro") }, ...tomates(n), ` ${n}`) : null,
     tempo ? el("span", { className: t.estimadoMin && gasto > t.estimadoMin ? "estourou" : "", textContent: tempo }) : null,
     card && urlCard(card) ? link(T("Abrir card"), urlCard(card)) : null,
-    t.url ? link(T("Abrir PR"), t.url) : null);
+    t.url ? link(T("Abrir PR"), t.url) : null,
+    ...(t.feitaEm ? [] : prsDoCard(t).map(linkRastreio)));
 
   const li = el("li", { className: "tarefa" }, caixa,
     el("div", { className: "meio" }, el("div", { className: "titulo", textContent: t.titulo }), detalhe));
@@ -508,6 +521,7 @@ function preencher(id, itens, vazio) {
 }
 
 function desenhar() {
+  if (cardsAbertos() !== cardsBuscados) carregarRastreio();
   const hoje = daLista("hoje");
   const feitas = dados.tarefas.filter(feitaHoje);
   preencher("lista-hoje", hoje.map(itemTarefa), T("Nada para hoje."));
@@ -660,8 +674,27 @@ async function carregarPrs(forcar = false) {
 /* Marca a tarefa cujo card tem sessão ativa no Claude ou no Codex; não mexe no pomodoro. */
 function emExecucao(t) {
   const card = cardDe(t.titulo);
-  return sessoes.filter((s) => card && s.card === card)
+  return sessoes.filter((s) => sessaoDoCard(s, card))
     .map((s) => T("{ferramenta}, há {min} min: {titulo}", { ferramenta: s.ferramenta, min: Math.max(0, Math.floor((Date.now() - s.ultimoEm) / 60000)), titulo: s.titulo })).join("\n");
+}
+
+/* PRs dos cards em aberto; busca de novo quando a lista de cards muda. */
+const cardsAbertos = () => [...new Set(dados.tarefas.filter((t) => !t.feitaEm).map((t) => cardDe(t.titulo)).filter(Boolean))].sort().join();
+
+async function carregarRastreio(forcar = false) {
+  if (!dados) return;
+  const cards = cardsBuscados = cardsAbertos();
+  if (!comGithub || !cards) return;
+  try {
+    const { ok, corpo } = await pedir(`/api/rastreio?cards=${cards}${forcar ? "&forcar=1" : ""}`);
+    if (!ok) throw new Error(corpo.erro);
+    if (cards !== cardsBuscados) return;
+    rastreio = corpo;
+    if (!arrastada && !document.activeElement?.closest(".lista")) desenhar();
+  } catch (erro) {
+    // Mantém o último estado conhecido; a próxima busca tenta de novo.
+    console.error("Falha ao acompanhar os cards:", erro);
+  }
 }
 
 async function carregarSessoes() {
@@ -693,7 +726,7 @@ function montarFechamento(dia, revisados) {
   const pendentes = dados.tarefas.filter((t) => !t.feitaEm || chaveDia(t.feitaEm) > dia);
   const abertas = deHoje
     ? pendentes.filter((t) => t.lista === "hoje" || trabalhoNoDia(t.id, dia))
-      .map((t) => linha(t, [t.situacao ? T(SITUACOES[t.situacao]) : "", t.lista === "depois" ? T("para depois") : ""].filter(Boolean).join(", ")))
+      .map((t) => linha(t, [textoSituacao(t), t.lista === "depois" ? T("para depois") : ""].filter(Boolean).join(", ")))
     : dados.fechamentos?.[dia]?.abertas ?? pendentes.filter((t) => trabalhoNoDia(t.id, dia)).map((t) => linha(t));
   const doDia = focos().filter((f) => chaveDia(f.em) === dia);
   const seg = Object.values(dados.porDia?.[dia] ?? {}).reduce((s, x) => s + x, 0)
@@ -810,7 +843,7 @@ function assuntosDaily({ desde, notas }, { meus = [], revisados = [] }) {
     const a = assunto(t.titulo, t.id);
     a.meu = true;
     a.nomes.push(nomeAssunto(t.titulo));
-    a.tarefas.push([T(t.feitaEm ? "concluído" : SITUACOES[situacao] ?? M("em andamento")), n ? plural(n, "pomodoro") : ""].filter(Boolean).join(", "));
+    a.tarefas.push([t.feitaEm ? T("concluído") : !manualDe(t) && emExecucao(t) ? T("em execução") : textoSituacao(t) || T("em andamento"), n ? plural(n, "pomodoro") : ""].filter(Boolean).join(", "));
   }
   for (const p of meus) {
     const a = assunto(p.titulo, p.url);
@@ -930,6 +963,7 @@ $("outro").onkeydown = (e) => { if (e.key === "Enter") $("outro").blur(); };
 $("atualizar").onclick = () => {
   if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
   carregarPrs(true);
+  carregarRastreio(true);
   carregarDaily();
 };
 $("nova").onsubmit = (e) => {
@@ -969,7 +1003,7 @@ window.addEventListener("focus", carregarDados);
 const relogio = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 1000)"])));
 relogio.onmessage = tique;
 setInterval(() => { if (dados && !arrastada && !document.activeElement?.closest(".lista")) desenhar(); }, 60000);
-setInterval(() => { carregarPrs(); carregarDaily(); }, 5 * 60000);
+setInterval(() => { carregarPrs(); carregarRastreio(); carregarDaily(); }, 5 * 60000);
 setInterval(carregarSessoes, 30000);
 document.addEventListener("visibilitychange", carregarSessoes);
 carregarConfig().then(carregarDados).then(() => { carregarPrs(); carregarSessoes(); carregarDaily(); });

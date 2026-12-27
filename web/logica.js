@@ -36,6 +36,26 @@ function haQuanto(iso) {
   return d === 1 ? T("há 1 dia") : T("há {n} dias", { n: d });
 }
 
+/* Situação do card pelos PRs; só é "publicado" quando todos os PRs com deploy acompanhado saíram. */
+const ESTADOS_CARD = { aberto: M("PR aberto"), mergeado: M("mergeado"), publicado: M("em PROD") };
+
+function estadoDoCard(prs = []) {
+  if (!prs.length) return null;
+  if (prs.some((p) => p.estado === "aberto")) return "aberto";
+  const comDeploy = prs.filter((p) => p.temDeploy);
+  return comDeploy.length && comDeploy.every((p) => p.estado === "publicado") ? "publicado" : "mergeado";
+}
+
+/* "Esperando deploy" perde o sentido quando o deploy é confirmado; as outras escolhas manuais ficam. */
+const situacaoManual = (situacao, estado) => (situacao === "deploy" && estado === "publicado" ? null : situacao ?? null);
+
+/* Sessão sem card reconhecido vale quando o título cita o número dele: "Deploy do 1234". */
+function sessaoDoCard(sessao, card) {
+  if (!card || sessao.card) return !!card && sessao.card === card;
+  const numero = card.split("-").pop();
+  return numero.length >= 3 && new RegExp(`(?<![\\w#.-])${numero}(?![\\w-]|\\.\\d)`).test(sessao.titulo);
+}
+
 /* PRs: os textos ficam em português aqui e são traduzidos só na hora de mostrar. */
 const CI = { SUCCESS: M("CI verde"), FAILURE: M("CI falhou"), ERROR: M("CI falhou"), PENDING: M("CI rodando"), EXPECTED: M("CI rodando") };
 const MOTIVOS = { revisar: M("Pediram seu review"), ci: M("CI falhou no seu PR"), mudancas: M("Pediram mudanças no seu PR") };

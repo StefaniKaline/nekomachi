@@ -1,7 +1,8 @@
 {
   "github": {
     "ativo": true,
-    "orgs": ["your-org"]
+    "orgs": ["your-org"],
+    "deploys": { "your-repo": "Release workflow name" }
   },
   "cards": {
     "prefixos": ["PROJ"],

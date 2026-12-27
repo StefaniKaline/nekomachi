@@ -11,7 +11,7 @@ function carregar(idioma = "pt", arquivos = ["idioma.js", "demo.js", "logica.js"
     location: { search: `?demo&lang=${idioma}`, protocol: "http:", hostname: "localhost" },
     localStorage: { getItem: () => null }, navigator: { language: "en-US" }, URL, URLSearchParams, structuredClone,
   });
-  const nomes = "T, INGLES, DEMO, respostaDemo, configurarCards, cardDe, urlCard, nomeAssunto, compararPrs, situacaoMeu, plural";
+  const nomes = "T, INGLES, DEMO, respostaDemo, configurarCards, cardDe, urlCard, nomeAssunto, compararPrs, situacaoMeu, plural, estadoDoCard, situacaoManual, sessaoDoCard";
   return vm.runInContext(`${arquivos.map(ler).join("\n")}\n({ ${nomes} })`, contexto);
 }
 
@@ -43,6 +43,29 @@ test("conflito vem antes de aprovação", () => {
   assert.equal(situacaoMeu({ revisao: "APPROVED", ci: "SUCCESS", mergeavel: true })[1], "pronto");
 });
 
+test("card só está publicado quando todos os PRs com deploy saíram", () => {
+  const { estadoDoCard, situacaoManual } = carregar();
+  const pr = (estado, temDeploy = true) => ({ estado, temDeploy });
+  assert.equal(estadoDoCard([]), null);
+  assert.equal(estadoDoCard([pr("publicado"), pr("aberto", false)]), "aberto");
+  assert.equal(estadoDoCard([pr("publicado"), pr("mergeado")]), "mergeado");
+  assert.equal(estadoDoCard([pr("mergeado", false)]), "mergeado");
+  assert.equal(estadoDoCard([pr("publicado"), pr("mergeado", false)]), "publicado");
+  assert.equal(situacaoManual("deploy", "publicado"), null);
+  assert.equal(situacaoManual("deploy", "mergeado"), "deploy");
+  assert.equal(situacaoManual("pausado", "publicado"), "pausado");
+});
+
+test("sessão é ligada pelo card ou pelo número dele no título", () => {
+  const { sessaoDoCard } = carregar();
+  const s = (titulo, card = null) => ({ titulo, card });
+  assert.equal(sessaoDoCard(s("x", "PROJ-1234"), "PROJ-1234"), true);
+  assert.equal(sessaoDoCard(s("Deploy do 1234"), "PROJ-1234"), true);
+  for (const outro of [s("PR #1234"), s("11234 itens"), s("v1.1234"), s("Deploy do 1234", "PROJ-7")]) assert.equal(sessaoDoCard(outro, "PROJ-1234"), false);
+  assert.equal(sessaoDoCard(s("fase 42"), "PROJ-42"), false);
+  assert.equal(sessaoDoCard(s("1234"), null), false);
+});
+
 test("todo texto da interface tem tradução", () => {
   const { INGLES } = carregar();
   const falta = new Set();
@@ -68,7 +91,7 @@ test("tradução mantém os mesmos valores do original", () => {
 test("demo responde às rotas e guarda só na memória", async () => {
   const { DEMO, respostaDemo } = carregar("en");
   assert.equal(DEMO, true);
-  for (const rota of ["/api/config", "/api/prs", "/api/sessoes", "/api/daily?desde=0", "/api/revisados?dia=2000-01-01"]) {
+  for (const rota of ["/api/config", "/api/prs", "/api/sessoes", "/api/rastreio?cards=CAT-42", "/api/daily?desde=0", "/api/revisados?dia=2000-01-01"]) {
     assert.equal((await respostaDemo(rota)).ok, true, rota);
   }
   const { corpo } = await respostaDemo("/api/dados");

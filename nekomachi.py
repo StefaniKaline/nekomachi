@@ -15,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs
 
+import rastreio
 import sessoes
 
 PASTA = Path(__file__).resolve().parent
@@ -81,10 +82,12 @@ query($busca: String!) {
 trava_dados = threading.Lock()
 trava_som = threading.Lock()
 tocando = None
-config = {"orgs": [], "github": True, "prefixos": [], "urlCard": None}
+config = {"orgs": [], "github": True, "deploys": {}, "prefixos": [], "urlCard": None}
 usuario = None
 trava_prs = threading.Lock()
 cache_prs = {"em": 0.0, "corpo": None}
+trava_rastreio = threading.Lock()
+cache_rastreio = {"em": 0.0, "cards": None, "corpo": None}
 
 
 def ler_config(caminho):
@@ -97,14 +100,18 @@ def ler_config(caminho):
         raise ValueError("github e cards devem ser objetos")
     orgs, prefixos, url = github.get("orgs", []), cards.get("prefixos", []), cards.get("url") or None
     ativo = github.get("ativo", True)
+    deploys = github.get("deploys", {})
     if not isinstance(ativo, bool):
         raise ValueError("github.ativo deve ser true ou false")
     for nome, lista, formato in (("github.orgs", orgs, r"[A-Za-z0-9-]+"), ("cards.prefixos", prefixos, r"[A-Za-z][A-Za-z0-9_]*")):
         if not isinstance(lista, list) or not all(isinstance(x, str) and re.fullmatch(formato, x) for x in lista):
             raise ValueError(f"{nome} deve ser uma lista de nomes simples")
+    if not isinstance(deploys, dict) or not all(
+            re.fullmatch(r"[A-Za-z0-9._-]+", repo) and isinstance(w, str) and w for repo, w in deploys.items()):
+        raise ValueError("github.deploys deve ligar o nome do repositório ao nome do workflow")
     if url is not None and not (isinstance(url, str) and re.match(r"https?://", url) and "{card}" in url):
         raise ValueError("cards.url deve começar com http:// ou https:// e conter {card}")
-    return {"orgs": orgs, "github": ativo, "prefixos": prefixos, "urlCard": url}
+    return {"orgs": orgs, "github": ativo, "deploys": deploys, "prefixos": prefixos, "urlCard": url}
 
 
 def busca_prs(filtros):
@@ -161,17 +168,26 @@ def simplificar(pr):
     }
 
 
-def consultar_github(consulta, **variaveis):
+def rodar_gh(*argumentos):
     gh = shutil.which("gh", path=f"{Path.home()}/.local/bin:{os.environ.get('PATH', '')}")
     if not gh:
         raise RuntimeError("GitHub CLI (gh) não encontrado")
-    comando = [gh, "api", "graphql", "-f", f"query={consulta}"]
-    for nome, valor in variaveis.items():
-        comando += ["-f", f"{nome}={valor}"]
-    saida = subprocess.run(comando, capture_output=True, text=True, timeout=40)
+    saida = subprocess.run([gh, "api", *argumentos], capture_output=True, text=True, timeout=40)
     if saida.returncode != 0:
         raise RuntimeError(saida.stderr.strip()[:300] or "gh falhou")
-    return json.loads(saida.stdout)["data"]
+    return json.loads(saida.stdout)
+
+
+def campos_gh(valores):
+    return [parte for nome, valor in valores.items() for parte in ("-f", f"{nome}={valor}")]
+
+
+def consultar_github(consulta, **variaveis):
+    return rodar_gh("graphql", *campos_gh({"query": consulta, **variaveis}))["data"]
+
+
+def ler_github(caminho, **parametros):
+    return rodar_gh("-X", "GET", caminho, *campos_gh(parametros))
 
 
 def revisados_em(dia):
@@ -228,6 +244,18 @@ def buscar_prs(forcar):
         return cache_prs["corpo"]
 
 
+def rastrear(cards, forcar):
+    formato = "|".join(map(re.escape, config["prefixos"]))
+    if not formato or not all(re.fullmatch(rf"(?:{formato})-\d+", card, re.I) for card in cards):
+        raise ValueError("card inválido")
+    with trava_rastreio:
+        idade = time.time() - cache_rastreio["em"]
+        if cache_rastreio["cards"] != cards or idade >= (5 if forcar else VALIDADE_CACHE_SEG):
+            corpo = rastreio.listar(cards, config["deploys"], busca_prs, consultar_github, ler_github)
+            cache_rastreio.update(em=time.time(), cards=cards, corpo=corpo)
+        return cache_rastreio["corpo"]
+
+
 def tocar_som(nome):
     """Toca pelo sistema quando o navegador bloqueia o som; não sobrepõe uma música à outra."""
     global tocando
@@ -276,6 +304,8 @@ class Painel(BaseHTTPRequestHandler):
                 self.responder(200, sessoes.listar(config["prefixos"]))
             elif caminho == "/api/prs":
                 self.responder(200, buscar_prs("forcar=1" in parametros))
+            elif caminho == "/api/rastreio":
+                self.responder(200, rastrear(parse_qs(parametros)["cards"][0].split(","), "forcar=1" in parametros))
             elif caminho == "/api/revisados":
                 self.responder(200, revisados_em(parse_qs(parametros)["dia"][0]))
             elif caminho == "/api/daily":
