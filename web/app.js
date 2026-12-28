@@ -341,7 +341,7 @@ function desenharRelogio() {
   const t = dados.tarefas.find((x) => x.id === p.tarefaId);
   $("cena").classList.toggle("rodando", !!p.inicioEm);
   $("tempo").textContent = tempo;
-  $("em-foco").textContent = p.fase === "pausa" ? T("Pausa: o gato dorme, você levanta e bebe uma água") : t ? t.titulo : T("Pomodoro livre");
+  $("em-foco").textContent = p.fase === "pausa" ? T("Pausa: o gato dorme, você levanta e bebe uma água") : t ? tituloDe(t) : T("Pomodoro livre");
   $("soltar").hidden = !t || p.fase === "pausa";
   $("alternar").textContent = p.inicioEm ? T("Pausar") : resta < duracaoDe(p.fase) ? T("Continuar") : p.fase === "foco" ? T("Começar o foco") : T("Começar a pausa");
   $("pular").textContent = p.fase === "foco" ? T("Ir para a pausa") : T("Voltar ao foco");
@@ -443,6 +443,7 @@ function excluir(t) {
 const SITUACOES = { "": M("automático"), execucao: M("em execução"), pausado: M("pausado"), deploy: M("esperando deploy"), concluido: M("concluído") };
 
 const prsDoCard = (t) => rastreio[cardDe(t.titulo)] ?? [];
+const tituloDe = (t) => tituloComPr(t.titulo, prsDoCard(t));
 const estadoDe = (t) => estadoDoCard(prsDoCard(t));
 const manualDe = (t) => situacaoManual(t.situacao, estadoDe(t));
 function textoSituacao(t) {
@@ -484,12 +485,17 @@ function itemTarefa(t) {
     ...(t.feitaEm ? [] : prsDoCard(t).map(linkRastreio)));
 
   const li = el("li", { className: "tarefa" }, caixa,
-    el("div", { className: "meio" }, el("div", { className: "titulo", textContent: t.titulo }), detalhe));
+    el("div", { className: "meio" }, el("div", { className: "titulo", textContent: tituloDe(t) }), detalhe));
   li.dataset.id = t.id;
   if (t.id === ultimaNova) li.classList.add("nova");
-  detalhe.append(botaoCopiar(t.titulo));
+  detalhe.append(botaoCopiar(tituloDe(t)));
+  const remover = botao(T("Excluir"), () => {
+    const atual = dados.tarefas.find((x) => x.id === t.id);
+    if (atual) excluir(atual);
+  });
   if (t.feitaEm) {
     li.classList.add("feita");
+    detalhe.append(remover);
     return li;
   }
   if (p.tarefaId === t.id) li.classList.add("ativa");
@@ -498,7 +504,7 @@ function itemTarefa(t) {
       t.lista = t.lista === "hoje" ? "depois" : "hoje";
       salvar();
     }),
-    botao(T("Editar"), () => editar(t)));
+    botao(T("Editar"), () => editar(t)), remover);
   if (p.tarefaId === t.id) li.append(Object.assign(botao(T("Tirar"), soltarTarefa, "focar"), { title: T("Tirar esta tarefa do pomodoro; o relógio continua") }));
   else li.append(Object.assign(botao("Pomodoro", () => focar(t), "focar"), { title: T("Iniciar um pomodoro nesta tarefa") }));
 
@@ -541,7 +547,7 @@ function preencher(id, itens, vazio) {
 }
 
 function desenhar() {
-  if (cardsAbertos() !== cardsBuscados) carregarRastreio();
+  if (cardsAcompanhados() !== cardsBuscados) carregarRastreio();
   const hoje = daLista("hoje");
   const feitas = dados.tarefas.filter(feitaHoje);
   preencher("lista-hoje", hoje.map(itemTarefa), T("Nada para hoje."));
@@ -607,7 +613,7 @@ function desenharDia(hoje, feitas) {
   const rotulos = montes.map((t, i) => {
     const ativa = dados.pomodoro.tarefaId === t.id;
     const b = el("button", {
-      type: "button", className: ativa ? "ativa" : "", textContent: t.titulo, title: t.titulo,
+      type: "button", className: ativa ? "ativa" : "", textContent: tituloDe(t), title: tituloDe(t),
       onclick: () => mostrarTarefa(t.id),
     });
     b.style.setProperty("--cor", `var(--${NOMES_CORES[i % NOMES_CORES.length]})`);
@@ -746,12 +752,13 @@ function emExecucao(t) {
     .map((s) => T("{ferramenta}, há {min} min: {titulo}", { ferramenta: s.ferramenta, min: Math.max(0, Math.floor((Date.now() - s.ultimoEm) / 60000)), titulo: s.titulo })).join("\n");
 }
 
-/* PRs dos cards em aberto; busca de novo quando a lista de cards muda. */
-const cardsAbertos = () => [...new Set(dados.tarefas.filter((t) => !t.feitaEm).map((t) => cardDe(t.titulo)).filter(Boolean))].sort().join();
+/* PRs dos cards em aberto e dos concluídos hoje ou desde a última daily; busca de novo quando a lista muda. */
+const acompanhada = (t) => !t.feitaEm || feitaHoje(t) || t.feitaEm >= dados.daily?.desde;
+const cardsAcompanhados = () => [...new Set(dados.tarefas.filter(acompanhada).map((t) => cardDe(t.titulo)).filter(Boolean))].sort().join();
 
 async function carregarRastreio(forcar = false) {
   if (!dados) return;
-  const cards = cardsBuscados = cardsAbertos();
+  const cards = cardsBuscados = cardsAcompanhados();
   if (!comGithub || !cards) return;
   try {
     const { ok, corpo } = await pedir(`/api/rastreio?cards=${cards}${forcar ? "&forcar=1" : ""}`);
@@ -790,7 +797,7 @@ function trabalhoNoDia(id, dia) {
 
 function montarFechamento(dia, revisados) {
   const deHoje = dia === chaveDia(Date.now());
-  const linha = (t, extra = "") => ({ id: t.id, titulo: t.titulo, extra: [extra, trabalhoNoDia(t.id, dia)].filter(Boolean).join(", ") });
+  const linha = (t, extra = "") => ({ id: t.id, titulo: tituloDe(t), extra: [extra, trabalhoNoDia(t.id, dia)].filter(Boolean).join(", ") });
   const pendentes = dados.tarefas.filter((t) => !t.feitaEm || chaveDia(t.feitaEm) > dia);
   const abertas = deHoje
     ? pendentes.filter((t) => t.lista === "hoje" || trabalhoNoDia(t.id, dia))
@@ -911,7 +918,7 @@ function assuntosDaily({ desde, notas }, { meus = [], revisados = [] }) {
     if (t.feitaEm ? t.feitaEm < desde || revisados.some((p) => p.url === t.url) : !situacao && !n) continue;
     const a = assunto(t.titulo, t.id);
     a.meu = true;
-    a.nomes.push(nomeAssunto(t.titulo));
+    a.nomes.push(nomeAssunto(tituloDe(t)));
     a.tarefas.push([t.feitaEm ? T("concluído") : !manualDe(t) && emExecucao(t) ? T("em execução") : textoSituacao(t) || T("em andamento"), n ? plural(n, "pomodoro") : ""].filter(Boolean).join(", "));
   }
   for (const p of meus) {

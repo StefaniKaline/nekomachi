@@ -11,7 +11,7 @@ function carregar(idioma = "pt", arquivos = ["idioma.js", "demo.js", "logica.js"
     location: { search: `?demo&lang=${idioma}`, protocol: "http:", hostname: "localhost" },
     localStorage: { getItem: () => null }, navigator: { language: "en-US" }, URL, URLSearchParams, structuredClone,
   });
-  const nomes = "T, INGLES, DEMO, respostaDemo, configurarCards, cardDe, urlCard, lerFormulario, nomeAssunto, compararPrs, situacaoMeu, plural, estadoDoCard, situacaoManual, sessaoDoCard";
+  const nomes = "T, INGLES, DEMO, respostaDemo, configurarCards, cardDe, urlCard, lerFormulario, nomeAssunto, tituloComPr, compararPrs, situacaoMeu, plural, estadoDoCard, situacaoManual, sessaoDoCard";
   return vm.runInContext(`${arquivos.map(ler).join("\n")}\n({ ${nomes} })`, contexto);
 }
 
@@ -34,6 +34,17 @@ test("formulário vira config.json e recusa deploy sem workflow", () => {
     cards: { prefixos: ["PROJ", "OPS"], url: null },
   });
   assert.throws(() => lerFormulario({ ...campos, deploys: "loja" }), /repositório: workflow/);
+});
+
+test("tarefa só com o card ganha o nome do PR mais curto", () => {
+  const { configurarCards, tituloComPr } = carregar();
+  const prs = [{ titulo: "feat(PROJ-1): alertar quando a fila não esvazia" }, { titulo: "feat(PROJ-1): limitar tentativas" }, { titulo: "PROJ-1" }];
+  assert.equal(tituloComPr("PROJ-1", prs), "PROJ-1");
+  configurarCards({ prefixos: ["PROJ"], urlCard: null });
+  assert.equal(tituloComPr("PROJ-1", prs), "PROJ-1: Limitar tentativas");
+  assert.equal(tituloComPr("PROJ-1: meu nome", prs), "PROJ-1: meu nome");
+  assert.equal(tituloComPr("PROJ-1"), "PROJ-1");
+  assert.equal(tituloComPr("Reviews", prs), "Reviews");
 });
 
 test("PR avisa uma vez por motivo e de novo quando a marca muda", () => {

@@ -17,7 +17,7 @@ Nekomachi (*cidade dos gatos*, em japonês) é um painel local para devs. Cada t
 **Pull requests e cards**
 
 - **PRs para revisar**, só os pedidos feitos diretamente a você, e **os seus PRs**, com CI, conflitos e comentários não resolvidos. Ele avisa quando algo muda.
-- **Do PR ao deploy:** a tarefa com card mostra se os seus PRs estão abertos, mergeados ou em produção, e em qual versão.
+- **Do PR ao deploy:** a tarefa com card mostra se os seus PRs estão abertos, mergeados ou em produção, e em qual versão. Se a tarefa tiver só o código do card, o nome vem do título do PR.
 - **Agentes de código:** a tarefa com sessão recente do Claude Code ou do Codex aparece em execução.
 
 **Resumos**
