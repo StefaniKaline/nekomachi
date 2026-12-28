@@ -51,12 +51,12 @@ h1 { font-size: 22px; font-weight: 500; text-shadow: 2px 2px 0 var(--sombra); }
 
 /* No celular, os botões ficam em cima e o relógio embaixo deles. */
 @media (max-width: 560px) {
-  #cena { height: 680px; }
+  #cena { height: 740px; }
   #opcoes { top: 10px; left: 16px; right: 16px; max-width: none; justify-content: flex-start; gap: 6px; }
   #opcoes button { padding: 2px 8px; font-size: 16px; }
   #opcoes #placar { display: none; }
   #demo { text-align: left; font-size: 18px; }
-  #foco { top: 116px; }
+  #foco { top: 176px; }
 }
 
 /* Janelas */
@@ -71,7 +71,7 @@ h2 { font-size: 22px; font-weight: 600; }
 .barra p { flex: 1; }
 #resumo.passou { font-weight: 700; text-decoration: underline; }
 
-button, input { font-size: 20px; color: var(--texto); padding: 6px 14px; border-radius: 0; }
+button, input, textarea { font-size: 20px; color: var(--texto); padding: 6px 14px; border-radius: 0; }
 button { cursor: pointer; background: var(--apagada); border: 3px solid; border-color: var(--luz) var(--sombra) var(--sombra) var(--luz); }
 button:hover:enabled { background: var(--luz); }
 button:active:enabled { border-color: var(--sombra) var(--luz) var(--luz) var(--sombra); transform: translate(2px, 2px); }
@@ -80,8 +80,8 @@ button:disabled { cursor: default; color: var(--suave); }
 .principal { background: var(--rosa); color: var(--escuro); border-color: var(--texto) var(--sombra) var(--sombra) var(--texto); font-weight: 600; }
 .principal:hover:enabled { background: var(--laranja); }
 .perigo { margin-left: auto; color: var(--rosa); }
-input { font-family: inherit; background: var(--escuro); border: 3px solid; border-color: var(--sombra) var(--luz) var(--luz) var(--sombra); }
-input::placeholder { color: var(--suave); opacity: 1; }
+input, textarea { font-family: inherit; background: var(--escuro); border: 3px solid; border-color: var(--sombra) var(--luz) var(--luz) var(--sombra); }
+input::placeholder, textarea::placeholder { color: var(--suave); opacity: 1; }
 input[type=number] { width: 76px; padding: 6px 4px 6px 8px; }
 .barra input[type=number] { width: 58px; padding-block: 0; }
 :focus-visible { outline: 3px dotted var(--ciano); outline-offset: 2px; }
@@ -89,6 +89,11 @@ input[type=number] { width: 76px; padding: 6px 4px 6px 8px; }
 
 .lista { list-style: none; margin: 0; padding: 8px; display: grid; gap: 8px; }
 .lista li { padding: 10px 12px; background: var(--fundo); border: 3px solid var(--escuro); }
+.lista .conectar { display: grid; gap: 10px; border-color: var(--amarelo); }
+.lista .passo { display: flex; align-items: center; gap: 14px; }
+.passo > div { flex: 1; }
+.passo.feito .titulo { color: var(--suave); text-decoration: line-through; }
+code { padding: 1px 8px; background: var(--escuro); color: var(--verde); font: inherit; }
 .lista .vazio { color: var(--suave); border-style: dashed; border-color: var(--apagada); }
 .titulo { font-size: 22px; overflow-wrap: anywhere; }
 .detalhe { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin-top: 4px; color: var(--suave); font-size: 19px; }
@@ -144,6 +149,12 @@ dialog { width: min(460px, 92vw); padding: 0; color: var(--texto); }
 dialog::backdrop { background: conic-gradient(#0c0d14 25%, transparent 0 50%, #0c0d14 0 75%, transparent 0) 0 0 / 6px 6px; }
 dialog form { display: grid; gap: 14px; padding: 16px; }
 dialog form label { display: grid; gap: 4px; }
+dialog form .marcar { display: flex; align-items: center; gap: 10px; }
+.marcar input { width: 22px; height: 22px; margin: 0; accent-color: var(--verde); }
+textarea { resize: vertical; }
+small { color: var(--suave); font-size: 18px; }
+#config { width: min(620px, 94vw); max-height: 92vh; overflow-y: auto; }
+#cf-erro { padding: 6px 10px; background: var(--rosa); color: var(--escuro); }
 
 #aviso { position: fixed; z-index: 5; left: 50%; bottom: 24px; display: flex; align-items: center; gap: 14px; width: max-content; max-width: 92vw; padding: 12px 18px; background: var(--amarelo); color: var(--escuro); border: 3px solid var(--escuro); box-shadow: 5px 5px 0 var(--sombra); visibility: hidden; transform: translate(-50%, 90px); transition: transform .25s steps(5), visibility .25s; }
 #aviso.visivel { visibility: visible; transform: translate(-50%, 0); }

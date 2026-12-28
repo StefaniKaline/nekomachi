@@ -90,9 +90,20 @@ trava_rastreio = threading.Lock()
 cache_rastreio = {"em": 0.0, "cards": None, "corpo": None}
 
 
+class SemGithub(RuntimeError):
+    """O gh não está instalado ou não tem login; a tela mostra como conectar em vez do erro."""
+
+    def __init__(self, codigo, mensagem):
+        super().__init__(mensagem)
+        self.codigo = codigo
+
+
 def ler_config(caminho):
     """Lê e valida o config.json; sem arquivo, vale o padrão: todos os repositórios e nenhum card."""
-    lido = json.loads(caminho.read_text(encoding="utf-8")) if caminho.exists() else {}
+    return validar_config(json.loads(caminho.read_text(encoding="utf-8")) if caminho.exists() else {})
+
+
+def validar_config(lido):
     if not isinstance(lido, dict):
         raise ValueError("o arquivo deve ser um objeto JSON")
     github, cards = lido.get("github", {}), lido.get("cards", {})
@@ -114,6 +125,18 @@ def ler_config(caminho):
     return {"orgs": orgs, "github": ativo, "deploys": deploys, "prefixos": prefixos, "urlCard": url}
 
 
+def gravar_config(novo):
+    """Valida, grava e passa a usar a configuração, sem precisar reiniciar."""
+    validada = validar_config(novo)
+    with trava_prs, trava_rastreio:
+        escrever_json(ARQUIVO_CONFIG, novo)
+        config.update(validada)
+        cache_prs.update(em=0.0, corpo=None)
+        cache_rastreio.update(em=0.0, cards=None, corpo=None)
+    sessoes.esquecer()
+    return config
+
+
 def busca_prs(filtros):
     return " ".join([*(f"org:{org}" for org in config["orgs"]), "is:pr", filtros])
 
@@ -124,6 +147,13 @@ def quem_sou():
     if usuario is None:
         usuario = consultar_github("{ viewer { login } }")["viewer"]["login"]
     return usuario
+
+
+def escrever_json(caminho, conteudo):
+    """Escreve à parte e só depois troca, para uma queda não corromper o arquivo."""
+    temporario = caminho.with_suffix(".tmp")
+    temporario.write_text(json.dumps(conteudo, ensure_ascii=False, indent=2), encoding="utf-8")
+    temporario.replace(caminho)
 
 
 def ler_dados():
@@ -139,9 +169,7 @@ def gravar_dados(novos):
         if novos.get("versao") != atuais["versao"]:
             return False, atuais
         novos["versao"] += 1
-        temporario = ARQUIVO_DADOS.with_suffix(".tmp")
-        temporario.write_text(json.dumps(novos, ensure_ascii=False, indent=2), encoding="utf-8")
-        temporario.replace(ARQUIVO_DADOS)
+        escrever_json(ARQUIVO_DADOS, novos)
         return True, novos
 
 
@@ -171,8 +199,11 @@ def simplificar(pr):
 def rodar_gh(*argumentos):
     gh = shutil.which("gh", path=f"{Path.home()}/.local/bin:{os.environ.get('PATH', '')}")
     if not gh:
-        raise RuntimeError("GitHub CLI (gh) não encontrado")
+        raise SemGithub("gh_ausente", "GitHub CLI (gh) não encontrado")
     saida = subprocess.run([gh, "api", *argumentos], capture_output=True, text=True, timeout=40)
+    # O gh sai com 4 quando não há login; com login vencido, o GitHub responde 401.
+    if saida.returncode == 4 or "HTTP 401" in saida.stderr:
+        raise SemGithub("gh_sem_login", "GitHub CLI (gh) sem login")
     if saida.returncode != 0:
         raise RuntimeError(saida.stderr.strip()[:300] or "gh falhou")
     return json.loads(saida.stdout)
@@ -300,7 +331,7 @@ class Painel(BaseHTTPRequestHandler):
             elif caminho == "/api/dados":
                 self.responder(200, ler_dados())
             elif caminho == "/api/config":
-                self.responder(200, {k: config[k] for k in ("github", "prefixos", "urlCard")})
+                self.responder(200, config)
             elif caminho == "/api/sessoes":
                 self.responder(200, sessoes.listar(config["prefixos"]))
             elif caminho == "/api/prs":
@@ -314,7 +345,7 @@ class Painel(BaseHTTPRequestHandler):
             else:
                 self.responder(404, {"erro": "não encontrado"})
         except (RuntimeError, OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as erro:
-            self.responder(502, {"erro": str(erro)})
+            self.responder(502, {"erro": str(erro), "codigo": getattr(erro, "codigo", None)})
 
     def do_POST(self):
         if not self.host_local():
@@ -332,11 +363,14 @@ class Painel(BaseHTTPRequestHandler):
     def do_PUT(self):
         if not self.host_local():
             return
-        if self.path != "/api/dados" or self.headers.get("Content-Type") != "application/json":
+        if self.path not in ("/api/dados", "/api/config") or self.headers.get("Content-Type") != "application/json":
             self.responder(400, {"erro": "pedido inválido"})
             return
         try:
             novos = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+            if self.path == "/api/config":
+                self.responder(200, gravar_config(novos))
+                return
             if not isinstance(novos, dict) or not isinstance(novos.get("tarefas"), list) or "pomodoro" not in novos:
                 raise ValueError("formato inválido")
             gravou, dados = gravar_dados(novos)

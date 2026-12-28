@@ -14,6 +14,20 @@ function configurarCards({ prefixos, urlCard }) {
 const cardDe = (texto) => (regraCard && texto.match(new RegExp(regraCard, "i"))?.[0].toUpperCase()) || null;
 const urlCard = (card) => modeloUrlCard?.replaceAll("{card}", card) ?? null;
 
+/* Campos da tela de configuração no formato do config.json; aceita "PROJ-123" colado como prefixo. */
+function lerFormulario({ ativo, orgs, prefixos, url, deploys }) {
+  const nomes = (texto) => [...new Set(texto.split(/[\s,;]+/).filter(Boolean))];
+  const pares = deploys.split("\n").map((linha) => linha.trim()).filter(Boolean).map((linha) => {
+    const [, repo, workflow] = linha.match(/^([^:]+):(.+)$/) ?? [];
+    if (!workflow?.trim()) throw new Error(M("Escreva cada deploy como repositório: workflow"));
+    return [repo.trim(), workflow.trim()];
+  });
+  return {
+    github: { ativo, orgs: nomes(orgs), deploys: Object.fromEntries(pares) },
+    cards: { prefixos: [...new Set(nomes(prefixos).map((p) => p.replace(/-\d*$/, "").toUpperCase()))], url: url.trim() || null },
+  };
+}
+
 /* "feat(PROJ-1): limitar X" vira "Limitar X". */
 function nomeAssunto(titulo) {
   const semTipo = titulo.replace(/^\w+(\([^)]*\))?!?:\s*/, "");

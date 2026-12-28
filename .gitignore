@@ -1,4 +1,4 @@
 config.json
 dados.json
-dados.tmp
+*.tmp
 __pycache__/

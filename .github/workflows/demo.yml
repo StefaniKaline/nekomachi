@@ -1,6 +1,10 @@
-# Publica a demo no GitHub Pages. Só roda à mão, e exige Settings > Pages > Source: GitHub Actions.
+# Publica a demo no GitHub Pages quando a página muda na main. Exige Settings > Pages > Source: GitHub Actions.
 name: demo
-on: workflow_dispatch
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", ".github/workflows/demo.yml"]
+  workflow_dispatch:
 permissions:
   contents: read
   pages: write

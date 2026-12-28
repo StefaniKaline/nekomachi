@@ -21,6 +21,7 @@ const respostaDemo = (() => {
   let dados = {
     versao: 1,
     horasPorDia: 6,
+    passosVistos: true,
     tarefas: [
       tarefa("d1", em("CAT-42 Busca por nome na loja", "CAT-42 Search the shop by name"), 120, 50),
       tarefa("d6", em("CAT-35 Frete grátis acima de R$ 100", "CAT-35 Free shipping over $100"), 45, 40, { situacao: "deploy" }),
@@ -57,8 +58,10 @@ const respostaDemo = (() => {
   }];
   const abertos = prs.meus.map(({ repo, numero, titulo, url: endereco }) => ({ repo, numero, titulo, url: endereco, resultado: "aberto" }));
 
+  let config = { github: true, orgs: [], deploys: { "shop-api": "Deploy", "shop-web": "Deploy" }, prefixos: ["CAT"], urlCard: "https://example.com/browse/{card}" };
+
   const rotas = {
-    "/api/config": () => ({ github: true, prefixos: ["CAT"], urlCard: "https://example.com/browse/{card}" }),
+    "/api/config": () => config,
     "/api/dados": () => dados,
     "/api/prs": () => ({ ...prs, buscadoEm: Date.now() }),
     "/api/rastreio": () => ({
@@ -80,7 +83,10 @@ const respostaDemo = (() => {
     const { pathname, searchParams } = new URL(endereco, "http://demo.invalid");
     if (opcoes.method === "PUT") {
       const novos = JSON.parse(opcoes.body);
-      dados = { ...novos, versao: novos.versao + 1 };
+      if (pathname === "/api/config") {
+        const { github, cards } = novos;
+        config = { github: github.ativo, orgs: github.orgs, deploys: github.deploys, prefixos: cards.prefixos, urlCard: cards.url };
+      } else dados = { ...novos, versao: novos.versao + 1 };
     }
     return { ok: true, status: 200, corpo: structuredClone(rotas[pathname](searchParams)), repetido: false };
   };
