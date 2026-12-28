@@ -17,7 +17,7 @@ Nekomachi (*cat town* in Japanese) is a local board for developers. Each task is
 **Pull requests and cards**
 
 - **PRs to review**, only the ones that ask for you directly, and **your own PRs** with CI, conflicts and unresolved comments. It notifies you when something changes.
-- **From PR to deploy:** tasks with a card show whether your PRs are open, merged or in production, and in which version.
+- **From PR to deploy:** tasks with a card show whether your PRs are open, merged or in production, and in which version. If a task has only the card key, its name comes from the PR title.
 - **Coding agents:** tasks with a recent Claude Code or Codex session are marked as running.
 
 **Summaries**

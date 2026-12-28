@@ -22,6 +22,14 @@ function nomeAssunto(titulo) {
   return nome && nome[0].toUpperCase() + nome.slice(1);
 }
 
+/* Tarefa só com o código do card ganha o nome do PR; entre vários, o mais curto. */
+function tituloComPr(titulo, prs = []) {
+  const card = cardDe(titulo);
+  if (!card || nomeAssunto(titulo)) return titulo;
+  const [nome] = prs.map((p) => nomeAssunto(p.titulo)).filter(Boolean).sort((x, y) => x.length - y.length);
+  return nome ? `${card}: ${nome}` : titulo;
+}
+
 function duracao(min) {
   const m = Math.round(min);
   if (m < 60) return `${m} min`;
