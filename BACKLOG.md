@@ -1,8 +1,45 @@
 # Backlog
 
-Atualizado em 27/12/2026. Só script (sem IA) e dados locais. A ordem é sugestão.
+Atualizado em 28/12/2026. Só script (sem IA) e dados locais. A ordem é sugestão.
 
-## Próximos
+## Para outras pessoas usarem
+
+Vem antes do resto. Público inicial: devs brasileiros que usam GitHub e Jira. Depois da primeira entrada, pedir a 2 ou 3 devs que instalem sem ajuda; onde travarem define a ordem do que falta.
+
+### 1. Chegar até ele
+
+- [x] Repositório público. Histórico, PRs e GIFs revisados em 28/12: só dados fictícios.
+- [x] Demo no GitHub Pages, com o link no topo do README.
+
+### 2. Primeiro uso
+
+- [x] Sem o `gh` ou sem login, a tela ensina a conectar ou a usar sem GitHub, em vez de mostrar o erro.
+- [x] Primeiros passos: criar tarefa, conectar o GitHub e informar o prefixo dos cards.
+- [x] Configurar pela tela, sem reiniciar.
+
+### 3. Instalação e dados
+
+- [ ] Instalar com `pipx` ou `uvx`. Antes, `dados.json` e `config.json` saem da pasta do código e vão para a do usuário, com migração de quem já usa.
+- [ ] Backup diário do `dados.json`, e uma mensagem clara quando o arquivo estiver corrompido (hoje diz só "Sem resposta do nekomachi.py").
+
+### 4. Outros jeitos de trabalhar
+
+- [ ] Opção para mostrar também os reviews pedidos ao time. O padrão continua sendo só os pedidos diretos.
+- [ ] Issues do GitHub (`#123`) como card, para quem não usa Jira nem Linear.
+- [ ] Rastreio de deploy por workflow que roda no push para a `main` (hoje só release; sem ela, para em "mergeado").
+
+### 5. Mac e Windows
+
+- [ ] Testes no CI também em macOS e Windows, que hoje só roda em Ubuntu.
+- [ ] Ler a saída do `gh` como UTF-8 em `rodar_gh`; no Windows, o padrão pode quebrar acentos (não testado).
+
+### 6. Público de fora do Brasil
+
+- [ ] README em inglês como principal, e "standup" no lugar de "daily" na tradução.
+
+Fora por enquanto: conta na nuvem e integração com a API do Jira.
+
+## Depois
 
 ### 1. Cidade que cresce
 
@@ -28,7 +65,6 @@ A conferir antes: como detectar a ausência no Linux, já que o navegador só en
 ## Ajustes pequenos
 
 - [ ] Pausa longa automática depois de 4 pomodoros (hoje é escolha manual).
-- [ ] Rastreio de deploy em repositório que não publica por release do GitHub (hoje para em "mergeado").
 
 ## A conferir no uso
 

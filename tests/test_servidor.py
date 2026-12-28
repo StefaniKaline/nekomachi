@@ -51,6 +51,22 @@ class Config(ComPasta):
             self.assertEqual(nekomachi.busca_prs("is:open"), "org:a org:b is:pr is:open")
 
 
+class Gh(unittest.TestCase):
+    def test_falta_de_login_tem_codigo_e_outra_falha_nao(self):
+        for codigo_saida, erro, esperado in ((4, "To get started", "gh_sem_login"), (1, "gh: Bad credentials (HTTP 401)", "gh_sem_login"),
+                                             (1, "HTTP 500", None)):
+            saida = mock.Mock(returncode=codigo_saida, stderr=erro)
+            with self.subTest(erro), mock.patch("shutil.which", return_value="gh"), mock.patch("subprocess.run", return_value=saida):
+                with self.assertRaises(RuntimeError) as pego:
+                    nekomachi.rodar_gh("user")
+                self.assertEqual(getattr(pego.exception, "codigo", None), esperado)
+
+    def test_gh_ausente_tem_codigo(self):
+        with mock.patch("shutil.which", return_value=None), self.assertRaises(nekomachi.SemGithub) as pego:
+            nekomachi.rodar_gh("user")
+        self.assertEqual(pego.exception.codigo, "gh_ausente")
+
+
 class Dados(ComPasta):
     def test_versao_antiga_nao_apaga_a_nova(self):
         with mock.patch.object(nekomachi, "ARQUIVO_DADOS", self.pasta / "dados.json"):
@@ -86,6 +102,20 @@ class Servidor(ComPasta):
 
     def test_gravar_exige_json(self):
         self.assertEqual(self.pedir("PUT", "/api/dados", "{}", **{"Content-Type": "text/plain"})[0], 400)
+
+    def test_configuracao_vale_na_hora_e_a_invalida_nao_grava(self):
+        arquivo = self.pasta / "config.json"
+        novo = {"github": {"ativo": False, "orgs": ["acme"], "deploys": {}}, "cards": {"prefixos": ["PROJ"], "url": None}}
+        tipo = {"Content-Type": "application/json"}
+        with mock.patch.object(nekomachi, "ARQUIVO_CONFIG", arquivo), mock.patch.dict(nekomachi.config), \
+                mock.patch.dict(nekomachi.cache_prs, em=9e9, corpo={"velho": 1}):
+            self.assertEqual(self.pedir("PUT", "/api/config", '{"cards": {"prefixos": ["A B"]}}', **tipo)[0], 400)
+            self.assertFalse(arquivo.exists())
+            self.assertEqual(self.pedir("PUT", "/api/config", json.dumps(novo), **tipo)[0], 200)
+            self.assertIsNone(nekomachi.cache_prs["corpo"])
+            lida = json.loads(self.pedir("GET", "/api/config")[1])
+            self.assertEqual((lida["github"], lida["orgs"], lida["prefixos"]), (False, ["acme"], ["PROJ"]))
+            self.assertEqual(nekomachi.ler_config(arquivo), lida)
 
     def test_entrega_todos_os_arquivos_da_pagina(self):
         for caminho in nekomachi.ESTATICOS:
@@ -167,6 +197,11 @@ class Sessoes(ComPasta):
         for _ in range(2):
             sessoes.anotar_comando(leitura, {"cmd": "git switch OPS-7-outro"})
         self.assertIsNone(sessoes.card_da(leitura, None))
+
+    def test_prefixo_novo_rele_os_comandos(self):
+        sessoes.lidas["x"] = sessoes.nova_leitura()
+        sessoes.esquecer()
+        self.assertEqual(sessoes.lidas, {})
 
     def test_sem_prefixo_nao_le_nada(self):
         with mock.patch.object(sessoes, "recentes", side_effect=AssertionError("leu arquivos")):

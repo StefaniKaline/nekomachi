@@ -11,7 +11,7 @@ function carregar(idioma = "pt", arquivos = ["idioma.js", "demo.js", "logica.js"
     location: { search: `?demo&lang=${idioma}`, protocol: "http:", hostname: "localhost" },
     localStorage: { getItem: () => null }, navigator: { language: "en-US" }, URL, URLSearchParams, structuredClone,
   });
-  const nomes = "T, INGLES, DEMO, respostaDemo, configurarCards, cardDe, urlCard, nomeAssunto, tituloComPr, compararPrs, situacaoMeu, plural, estadoDoCard, situacaoManual, sessaoDoCard";
+  const nomes = "T, INGLES, DEMO, respostaDemo, configurarCards, cardDe, urlCard, lerFormulario, nomeAssunto, tituloComPr, compararPrs, situacaoMeu, plural, estadoDoCard, situacaoManual, sessaoDoCard";
   return vm.runInContext(`${arquivos.map(ler).join("\n")}\n({ ${nomes} })`, contexto);
 }
 
@@ -24,6 +24,16 @@ test("card só existe com prefixo configurado", () => {
   assert.equal(urlCard("OPS-3"), "https://example.com/OPS-3");
   assert.equal(nomeAssunto("feat(PROJ-1): limitar tentativas"), "Limitar tentativas");
   assert.equal(nomeAssunto("[OPS-3] trocar chave"), "Trocar chave");
+});
+
+test("formulário vira config.json e recusa deploy sem workflow", () => {
+  const { lerFormulario } = carregar();
+  const campos = { ativo: true, orgs: "acme, , outra", prefixos: "proj-123 OPS, PROJ-", url: " ", deploys: "loja: Deploy: prod\n\n" };
+  assert.deepEqual(puro(lerFormulario(campos)), {
+    github: { ativo: true, orgs: ["acme", "outra"], deploys: { loja: "Deploy: prod" } },
+    cards: { prefixos: ["PROJ", "OPS"], url: null },
+  });
+  assert.throws(() => lerFormulario({ ...campos, deploys: "loja" }), /repositório: workflow/);
 });
 
 test("tarefa só com o card ganha o nome do PR mais curto", () => {
@@ -108,5 +118,8 @@ test("demo responde às rotas e guarda só na memória", async () => {
   const { corpo } = await respostaDemo("/api/dados");
   const gravado = await respostaDemo("/api/dados", { method: "PUT", body: JSON.stringify({ ...corpo, horasPorDia: 3 }) });
   assert.equal(gravado.corpo.versao, corpo.versao + 1);
+  assert.equal((await respostaDemo("/api/dados")).corpo.horasPorDia, 3);
+  const nova = { github: { ativo: false, orgs: [], deploys: {} }, cards: { prefixos: ["DOG"], url: null } };
+  assert.deepEqual(puro((await respostaDemo("/api/config", { method: "PUT", body: JSON.stringify(nova) })).corpo.prefixos), ["DOG"]);
   assert.equal((await respostaDemo("/api/dados")).corpo.horasPorDia, 3);
 });

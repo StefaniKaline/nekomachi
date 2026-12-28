@@ -7,7 +7,9 @@ let prs = null;
 let sessoes = [];
 let rastreio = {};
 let cardsBuscados = "";
+let config = null;
 let comGithub = true;
+let faltaGithub = null; // "gh_ausente" ou "gh_sem_login"
 let ultimaNova = null;
 let arrastada = null;
 let fila = Promise.resolve();
@@ -556,8 +558,31 @@ function desenhar() {
   desenharDia(hoje, feitas);
   desenharDaily();
   desenharRelogio();
+  desenharPassos();
   if (prs) desenharPrs();
 }
+
+/* Primeiros passos: somem quando estão completos ou dispensados, e só aparecem depois de saber como está o GitHub. */
+function desenharPassos() {
+  const visivel = !dados.passosVistos && (!comGithub || prs || faltaGithub);
+  $("passos").hidden = !visivel;
+  if (!visivel) return;
+  const passos = [
+    [dados.tarefas.length > 0, T("Crie a primeira tarefa"), T("Cada tarefa vira um quarteirão da cidade."), T("Criar"), () => $("nova-titulo").focus()],
+    [!comGithub || !!prs, T("Conecte o GitHub"), T("Para ver PRs a revisar e o andamento dos seus."), T("Ver como"), () => $("prs-revisar").scrollIntoView({ block: "center", behavior: "smooth" })],
+    [config.prefixos.length > 0, T("Informe o prefixo dos cards"), T("Opcional. Liga cada tarefa ao card e aos PRs dele."), T("Configurar"), abrirConfig],
+  ];
+  if (passos.every(([feito]) => feito)) return dispensarPassos();
+  $("passos-lista").replaceChildren(...passos.map(([feito, titulo, texto, acao, onclick]) => el("li", { className: `passo${feito ? " feito" : ""}` },
+    el("div", {}, el("div", { className: "titulo", textContent: titulo }), feito ? null : el("div", { className: "detalhe", textContent: texto })),
+    feito ? el("span", { textContent: T("Feito") }) : el("button", { type: "button", className: "focar", textContent: acao, onclick }))));
+}
+
+function dispensarPassos() {
+  dados.passosVistos = true;
+  salvar();
+}
+$("passos-fechar").onclick = dispensarPassos;
 
 function mostrarTarefa(id) {
   const li = document.querySelector(`.tarefa[data-id="${id}"]`);
@@ -675,14 +700,32 @@ function desenharPrs() {
   preencher("prs-meus", [...prs.meus].sort((a, b) => agir(a) - agir(b)).map((p) => itemPr(p, true, novos[p.url])), T("Nenhum PR aberto."));
 }
 
+/* Erro da API; o código diz se falta instalar ou conectar o gh. */
+const erroDe = (corpo) => Object.assign(new Error(corpo.erro), { codigo: corpo.codigo });
+
+function desenharConexao() {
+  const ausente = faltaGithub === "gh_ausente";
+  const comando = "gh auth login";
+  $("prs-estado").textContent = "";
+  $("prs-revisar").replaceChildren(el("li", { className: "conectar" },
+    el("div", { className: "titulo", textContent: T("Conecte o GitHub para ver seus PRs") }),
+    ausente ? el("div", {}, `${T("Instale o GitHub CLI:")} `, link("cli.github.com", "https://cli.github.com")) : null,
+    el("div", {}, `${ausente ? T("Depois, rode no terminal:") : T("Rode no terminal:")} `, el("code", { textContent: comando }), " ", botaoCopiar(comando)),
+    el("div", { className: "acoes" },
+      el("button", { type: "button", className: "principal", textContent: T("Já conectei"), onclick: atualizarGithub }),
+      el("button", { type: "button", textContent: T("Usar sem GitHub"), onclick: usarSemGithub }))));
+  preencher("prs-meus", [], T("Aparecem aqui quando o GitHub estiver conectado."));
+}
+
 async function carregarPrs(forcar = false) {
   if (!comGithub) return;
   $("atualizar").disabled = true;
   if (!prs) $("prs-estado").textContent = T("Buscando no GitHub…");
   try {
     const { ok, corpo } = await pedir(`/api/prs${forcar ? "?forcar=1" : ""}`);
-    if (!ok) throw new Error(corpo.erro);
+    if (!ok) throw erroDe(corpo);
     prs = corpo;
+    faltaGithub = null;
     const { depois, novidades } = compararPrs(lerVistos(), prs);
     localStorage.setItem(CHAVE_VISTOS, JSON.stringify(depois));
     if (dados) desenharPrs();
@@ -690,9 +733,15 @@ async function carregarPrs(forcar = false) {
     const hora = new Date(prs.buscadoEm).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
     $("prs-estado").textContent = T("Buscado às {hora}", { hora });
   } catch (erro) {
-    $("prs-estado").textContent = T("Não consegui buscar os PRs: {erro}", { erro: T(erro.message) });
+    if (erro.codigo) {
+      prs = null;
+      faltaGithub = erro.codigo;
+      desenharConexao();
+      if (forcar) avisar(T("O GitHub ainda não está conectado."));
+    } else $("prs-estado").textContent = T("Não consegui buscar os PRs: {erro}", { erro: T(erro.message) });
   } finally {
     $("atualizar").disabled = false;
+    if (dados) desenharPassos();
   }
 }
 
@@ -820,10 +869,10 @@ async function abrirFechamento(dia) {
   let falha = "";
   if (comGithub) try {
     const { ok, corpo } = await pedir(`/api/revisados?dia=${dia}`);
-    if (!ok) throw new Error(corpo.erro);
+    if (!ok) throw erroDe(corpo);
     revisados = corpo;
   } catch (erro) {
-    falha = T("Não consegui buscar os PRs, e eles ficam fora da cópia: {erro}", { erro: T(erro.message) });
+    falha = erro.codigo ? T("Conecte o GitHub para incluir os PRs revisados.") : T("Não consegui buscar os PRs, e eles ficam fora da cópia: {erro}", { erro: T(erro.message) });
   }
   if (fechamento.dia !== dia) return;
   fechamento = montarFechamento(dia, revisados);
@@ -933,11 +982,11 @@ async function carregarDaily() {
   let novo;
   try {
     const { ok, corpo } = await pedir(`/api/daily?desde=${desde}`);
-    if (!ok) throw new Error(corpo.erro);
+    if (!ok) throw erroDe(corpo);
     novo = { ...corpo, desde, buscou: true };
   } catch (erro) {
-    // Uma falha passageira não apaga o que já estava na tela.
-    novo = { ...(githubDaily.desde === desde ? githubDaily : {}), desde, falha: erro.message };
+    // Uma falha passageira não apaga o que já estava na tela; sem login, o aviso fica só em "Para revisar".
+    novo = { ...(githubDaily.desde === desde ? githubDaily : {}), desde, buscou: true, falha: erro.codigo ? null : erro.message };
   }
   if (daily().desde !== desde) return;
   githubDaily = novo;
@@ -987,12 +1036,13 @@ $("outro").onchange = () => {
   if (min > 0) escolherDuracao(Math.min(180, min));
 };
 $("outro").onkeydown = (e) => { if (e.key === "Enter") $("outro").blur(); };
-$("atualizar").onclick = () => {
+function atualizarGithub() {
   if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
   carregarPrs(true);
   carregarRastreio(true);
   carregarDaily();
-};
+}
+$("atualizar").onclick = atualizarGithub;
 $("nova").onsubmit = (e) => {
   e.preventDefault();
   const titulo = $("nova-titulo").value.trim();
@@ -1005,17 +1055,83 @@ $("meta").onchange = () => {
   dados.horasPorDia = Math.min(14, Math.max(1, Number($("meta").value) || 6));
   salvar();
 };
+
+/* Configuração */
+function aplicarConfig(nova) {
+  config = nova;
+  comGithub = config.github;
+  configurarCards(config);
+  for (const s of document.querySelectorAll(".github")) s.hidden = !comGithub;
+}
+
 async function carregarConfig() {
   try {
     const { ok, corpo } = await pedir("/api/config");
     if (!ok) throw new Error(corpo.erro);
-    configurarCards(corpo);
-    comGithub = corpo.github;
+    aplicarConfig(corpo);
   } catch (erro) {
     console.error("Falha ao ler a configuração:", erro);
+    aplicarConfig({ github: true, orgs: [], deploys: {}, prefixos: [], urlCard: null });
   }
-  for (const s of document.querySelectorAll(".github")) s.hidden = !comGithub;
 }
+
+/* A configuração em uso, no formato do config.json. */
+const comoArquivo = ({ github, orgs, deploys, prefixos, urlCard }) => ({ github: { ativo: github, orgs, deploys }, cards: { prefixos, url: urlCard } });
+
+async function gravarConfig(nova) {
+  const { ok, corpo } = await pedir("/api/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(nova) });
+  if (!ok) throw new Error(corpo.erro);
+  // Com outras organizações, a primeira busca só registra os PRs, sem avisar de todos eles.
+  if (String(corpo.orgs) !== String(config.orgs)) localStorage.removeItem(CHAVE_VISTOS);
+  aplicarConfig(corpo);
+  prs = faltaGithub = null;
+  rastreio = {};
+  cardsBuscados = "";
+  githubDaily = { desde: null };
+  desenhar();
+  carregarPrs();
+  carregarSessoes();
+  carregarDaily();
+}
+
+async function usarSemGithub() {
+  const antes = comoArquivo(config);
+  try {
+    await gravarConfig({ ...antes, github: { ...antes.github, ativo: false } });
+    avisar(T("Painel sem GitHub. Para ligar de novo, abra Configurar."), () => gravarConfig(antes).catch((erro) => avisar(T(erro.message))));
+  } catch (erro) {
+    avisar(T("Não consegui salvar: {erro}", { erro: T(erro.message) }));
+  }
+}
+
+function mostrarErroConfig(texto = "") {
+  $("cf-erro").textContent = texto;
+  $("cf-erro").hidden = !texto;
+}
+
+function abrirConfig() {
+  $("cf-github").checked = config.github;
+  $("cf-orgs").value = config.orgs.join(", ");
+  $("cf-prefixos").value = config.prefixos.join(", ");
+  $("cf-url").value = config.urlCard ?? "";
+  $("cf-deploys").value = Object.entries(config.deploys).map(([repo, workflow]) => `${repo}: ${workflow}`).join("\n");
+  mostrarErroConfig();
+  $("config").showModal();
+}
+$("configurar").onclick = abrirConfig;
+$("cf-cancelar").onclick = () => $("config").close();
+$("config").querySelector("form").onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    await gravarConfig(lerFormulario({
+      ativo: $("cf-github").checked, orgs: $("cf-orgs").value, prefixos: $("cf-prefixos").value, url: $("cf-url").value, deploys: $("cf-deploys").value,
+    }));
+    $("config").close();
+    avisar(T("Configuração salva."));
+  } catch (erro) {
+    mostrarErroConfig(T(erro.message));
+  }
+};
 
 traduzirPagina();
 $("demo").hidden = !DEMO;

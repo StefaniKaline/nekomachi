@@ -15,9 +15,10 @@
     <button id="musica"></button>
     <button id="tema"></button>
     <button id="idioma"></button>
+    <button id="configurar">Configurar</button>
     <button id="novidades" title="O que os dias com pomodoro liberaram na cena"></button>
     <p id="placar" hidden></p>
-    <p id="demo" hidden>Demo com dados fictícios: nada é salvo</p>
+    <p id="demo" hidden>Demo com dados fictícios: nada é salvo <a href="https://github.com/StefaniKaline/nekomachi">Ver no GitHub</a></p>
   </div>
   <section id="foco" aria-label="Pomodoro">
     <h1 id="data"></h1>
@@ -40,6 +41,10 @@
 
 <main>
   <div class="coluna">
+    <section class="janela" id="passos" hidden>
+      <div class="barra"><h2>Primeiros passos</h2><p></p><button id="passos-fechar">Dispensar</button></div>
+      <ol id="passos-lista" class="lista"></ol>
+    </section>
     <section class="janela">
       <div class="barra">
         <h2>Hoje</h2>
@@ -102,6 +107,23 @@
       <button value="salvar" class="principal">Salvar</button>
       <button value="cancelar" formnovalidate>Cancelar</button>
       <button value="excluir" class="perigo" formnovalidate>Excluir</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="config" class="janela" aria-label="Configurar">
+  <div class="barra"><h2>Configurar</h2></div>
+  <form>
+    <label class="marcar"><input id="cf-github" type="checkbox"> Mostrar meus PRs do GitHub</label>
+    <label>Prefixos dos cards <input id="cf-prefixos" placeholder="PROJ, OPS">
+      <small>PROJ é o prefixo de PROJ-123. Com ele, o painel liga tarefas, PRs e sessões do Claude Code e do Codex, lidas só nesta máquina.</small></label>
+    <label>Endereço do card (opcional) <input id="cf-url" placeholder="https://empresa.example/browse/{card}"></label>
+    <label>Só PRs destas organizações (opcional) <input id="cf-orgs" placeholder="minha-org"></label>
+    <label>Deploys em produção (opcional) <textarea id="cf-deploys" rows="3" placeholder="loja: Deploy"></textarea>
+      <small>Um por linha: o repositório e o nome do workflow que publica cada release.</small></label>
+    <p id="cf-erro" role="alert" hidden></p>
+    <div class="acoes">
+      <button class="principal">Salvar</button>
+      <button type="button" id="cf-cancelar">Cancelar</button>
     </div>
   </form>
 </dialog>

@@ -30,6 +30,12 @@ def configurar(prefixos):
     card_em_uso = re.compile(rf"\b((?:{nomes})-\d+)-[a-z]", re.I) if prefixos else NUNCA
 
 
+def esquecer():
+    """Com outros prefixos, os comandos já lidos precisam ser lidos de novo."""
+    with trava:
+        lidas.clear()
+
+
 def nova_leitura():
     return {"posicao": 0, "titulo": None, "tituloManual": None, "ultimo": 0.0,
             "auxiliar": False, "id": None, "comandos": deque(maxlen=ULTIMOS_COMANDOS)}

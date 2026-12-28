@@ -1,6 +1,6 @@
 # Nekomachi 猫町
 
-**A pixel city for your dev day.** [Leia em português](README.md)
+**A pixel city for your dev day.** [Try the demo](https://stefanikaline.github.io/nekomachi/?lang=en) · [Leia em português](README.md)
 
 ![The city at night with a pomodoro running and, below, a card going from waiting for deploy to in production](docs/nekomachi.en.gif)
 
@@ -33,21 +33,23 @@ The interface is available in English and Portuguese.
 
 ## Try the demo
 
-Open `web/index.html` in your browser. It uses made-up data and saves none of your changes to the board.
+[Open the demo in your browser](https://stefanikaline.github.io/nekomachi/?lang=en), with nothing to install. It uses made-up data and saves none of your changes to the board.
 
 ## Run it
 
 You need Python 3.11 or newer. There are no packages to install.
 
 ```bash
+git clone https://github.com/StefaniKaline/nekomachi.git
+cd nekomachi
 python3 nekomachi.py
 ```
 
-It opens `http://localhost:7700`. For the pull requests, install the [GitHub CLI](https://cli.github.com) and run `gh auth login`.
+It opens `http://localhost:7700` and shows the first steps. For the pull requests, install the [GitHub CLI](https://cli.github.com) and run `gh auth login`. It also works without GitHub.
 
 ## Configure
 
-Optional. Copy `config.example.json` to `config.json`, edit it and restart:
+Optional. The **Settings** button saves to `config.json` and applies right away. To edit the file yourself, copy `config.example.json` and restart:
 
 | Key | What it does | Without it |
 |---|---|---|
