@@ -93,10 +93,20 @@ function salvar() {
   });
 }
 
+/* Fica na tela até o arquivo ser trocado; ao voltar para a aba, o painel tenta ler de novo. */
+function avisarCorrompido({ arquivo, backup }) {
+  $("lista-hoje").replaceChildren(el("li", { className: "conectar" },
+    el("div", { className: "titulo", textContent: T("O arquivo de tarefas está corrompido") }),
+    el("div", {}, el("code", { textContent: arquivo })),
+    el("div", { textContent: backup ? T("Troque-o pela cópia mais recente e recarregue a página:") : T("Ainda não há cópia de segurança dele.") }),
+    backup ? el("div", {}, el("code", { textContent: backup })) : null));
+}
+
 async function carregarDados() {
   if (pendentes) return;
   try {
     const { ok, corpo: novos } = await pedir("/api/dados");
+    if (novos.codigo === "dados_corrompidos") return avisarCorrompido(novos);
     if (!ok) throw new Error(novos.erro);
     if (pendentes || (dados && novos.versao === dados.versao)) return;
     dados = novos;
@@ -680,6 +690,7 @@ function itemPr(pr, meu, novos = []) {
     abrir,
     pr.naoResolvidos ? el("span", { textContent: pr.naoResolvidos === 1 ? T("1 comentário não resolvido") : T("{n} comentários não resolvidos", { n: pr.naoResolvidos }) }) : null,
     card ? linkCard(card) : null,
+    pr.doTime ? el("span", { textContent: T("pedido ao time") }) : null,
     meu ? null : el("span", { textContent: T("por {autor}", { autor: pr.autor }) }),
     el("span", { textContent: T("atualizado {quando}", { quando: haQuanto(pr.atualizadoEm) }) }));
   detalhe.append(botaoCopiar(pr.titulo));
@@ -696,7 +707,11 @@ function itemPr(pr, meu, novos = []) {
 function desenharPrs() {
   const agir = (pr) => (situacaoMeu(pr)[1] === "agir" ? 0 : 1);
   const novos = lerVistos()?.novos ?? {};
-  preencher("prs-revisar", prs.revisar.map((p) => itemPr(p, false, novos[p.url])), T("Nenhum pedido direto para você."));
+  preencher("prs-revisar", prs.revisar.map((p) => itemPr(p, false, novos[p.url])), config.reviewsDoTime ? T("Nenhum pedido para você ou seus times.") : T("Nenhum pedido direto para você."));
+  // Quem ainda não escolheu fica sabendo que os pedidos ao time existem e não estão aqui.
+  if (config.reviewsDoTime === null) $("prs-revisar").append(el("li", { className: "vazio" }, `${T("Pedidos feitos a um time não aparecem.")} `,
+    el("button", { type: "button", className: "quieto", textContent: T("Mostrar também"), onclick: () => escolherTime(true) }), " ",
+    el("button", { type: "button", className: "quieto", textContent: T("Só os diretos"), onclick: () => escolherTime(false) })));
   preencher("prs-meus", [...prs.meus].sort((a, b) => agir(a) - agir(b)).map((p) => itemPr(p, true, novos[p.url])), T("Nenhum PR aberto."));
 }
 
@@ -1071,18 +1086,18 @@ async function carregarConfig() {
     aplicarConfig(corpo);
   } catch (erro) {
     console.error("Falha ao ler a configuração:", erro);
-    aplicarConfig({ github: true, orgs: [], deploys: {}, prefixos: [], urlCard: null });
+    aplicarConfig({ github: true, reviewsDoTime: null, orgs: [], deploys: {}, prefixos: [], urlCard: null });
   }
 }
 
 /* A configuração em uso, no formato do config.json. */
-const comoArquivo = ({ github, orgs, deploys, prefixos, urlCard }) => ({ github: { ativo: github, orgs, deploys }, cards: { prefixos, url: urlCard } });
+const comoArquivo = ({ github, reviewsDoTime, orgs, deploys, prefixos, urlCard }) => ({ github: { ativo: github, reviewsDoTime, orgs, deploys }, cards: { prefixos, url: urlCard } });
 
 async function gravarConfig(nova) {
   const { ok, corpo } = await pedir("/api/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(nova) });
   if (!ok) throw new Error(corpo.erro);
-  // Com outras organizações, a primeira busca só registra os PRs, sem avisar de todos eles.
-  if (String(corpo.orgs) !== String(config.orgs)) localStorage.removeItem(CHAVE_VISTOS);
+  // Com outro filtro, a primeira busca só registra os PRs, sem avisar de todos eles.
+  if (String(corpo.orgs) !== String(config.orgs) || !!corpo.reviewsDoTime !== !!config.reviewsDoTime) localStorage.removeItem(CHAVE_VISTOS);
   aplicarConfig(corpo);
   prs = faltaGithub = null;
   rastreio = {};
@@ -1092,6 +1107,16 @@ async function gravarConfig(nova) {
   carregarPrs();
   carregarSessoes();
   carregarDaily();
+}
+
+async function escolherTime(reviewsDoTime) {
+  const atual = comoArquivo(config);
+  try {
+    await gravarConfig({ ...atual, github: { ...atual.github, reviewsDoTime } });
+    avisar(T("Configuração salva."));
+  } catch (erro) {
+    avisar(T("Não consegui salvar: {erro}", { erro: T(erro.message) }));
+  }
 }
 
 async function usarSemGithub() {
@@ -1111,6 +1136,7 @@ function mostrarErroConfig(texto = "") {
 
 function abrirConfig() {
   $("cf-github").checked = config.github;
+  $("cf-time").checked = !!config.reviewsDoTime;
   $("cf-orgs").value = config.orgs.join(", ");
   $("cf-prefixos").value = config.prefixos.join(", ");
   $("cf-url").value = config.urlCard ?? "";
@@ -1124,7 +1150,7 @@ $("config").querySelector("form").onsubmit = async (e) => {
   e.preventDefault();
   try {
     await gravarConfig(lerFormulario({
-      ativo: $("cf-github").checked, orgs: $("cf-orgs").value, prefixos: $("cf-prefixos").value, url: $("cf-url").value, deploys: $("cf-deploys").value,
+      ativo: $("cf-github").checked, reviewsDoTime: $("cf-time").checked, orgs: $("cf-orgs").value, prefixos: $("cf-prefixos").value, url: $("cf-url").value, deploys: $("cf-deploys").value,
     }));
     $("config").close();
     avisar(T("Configuração salva."));

@@ -1,6 +1,7 @@
 {
   "github": {
     "ativo": true,
+    "reviewsDoTime": false,
     "orgs": ["your-org"],
     "deploys": { "your-repo": "Release workflow name" }
   },

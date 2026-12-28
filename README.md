@@ -16,7 +16,7 @@ Nekomachi (*cidade dos gatos*, em japonês) é um painel local para devs. Cada t
 
 **Pull requests e cards**
 
-- **PRs para revisar**, só os pedidos feitos diretamente a você, e **os seus PRs**, com CI, conflitos e comentários não resolvidos. Ele avisa quando algo muda.
+- **PRs para revisar**, os pedidos feitos diretamente a você e, se quiser, os feitos aos seus times, e **os seus PRs**, com CI, conflitos e comentários não resolvidos. Ele avisa quando algo muda.
 - **Do PR ao deploy:** a tarefa com card mostra se os seus PRs estão abertos, mergeados ou em produção, e em qual versão. Se a tarefa tiver só o código do card, o nome vem do título do PR.
 - **Agentes de código:** a tarefa com sessão recente do Claude Code ou do Codex aparece em execução.
 
@@ -54,6 +54,7 @@ Opcional. O botão **Configurar** salva no `config.json` e vale na hora. Se pref
 | Chave | O que faz | Sem ela |
 |---|---|---|
 | `github.ativo` | `false` esconde tudo sobre PRs | `true` |
+| `github.reviewsDoTime` | `true` mostra também os reviews pedidos aos seus times | Só os pedidos diretos |
 | `github.orgs` | Busca só PRs dessas organizações | Todos os repositórios a que você tem acesso |
 | `github.deploys` | Liga o repositório ao nome do workflow que publica em produção a cada release, como `{"loja": "Deploy"}` | O card para em "mergeado" |
 | `cards.prefixos` | Prefixos dos cards, como `PROJ` em `PROJ-123` | Nenhum card é reconhecido e nenhuma sessão de agente é lida |
@@ -62,6 +63,7 @@ Opcional. O botão **Configurar** salva no `config.json` e vale na hora. Se pref
 ## Privacidade
 
 - As tarefas ficam no `dados.json`, na sua máquina. Não há conta nem telemetria.
+- Uma vez por dia, antes de gravar, ele copia esse arquivo para `~/.local/share/nekomachi/backups` (no Windows, `%LOCALAPPDATA%\nekomachi\backups`) e guarda as 14 cópias mais recentes. Para restaurar, feche o Nekomachi e ponha a cópia no lugar do `dados.json`.
 - O servidor só atende em `127.0.0.1` e recusa pedidos para outro host.
 - O GitHub é consultado com o seu login do `gh`, só para leitura.
 - Com `cards.prefixos` preenchido, ele lê os arquivos locais das sessões do Claude Code e do Codex da última hora, para saber de qual card cada uma trata. Nada deles é enviado.

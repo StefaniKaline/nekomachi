@@ -16,7 +16,7 @@ Nekomachi (*cat town* in Japanese) is a local board for developers. Each task is
 
 **Pull requests and cards**
 
-- **PRs to review**, only the ones that ask for you directly, and **your own PRs** with CI, conflicts and unresolved comments. It notifies you when something changes.
+- **PRs to review**, the ones that ask for you directly and, if you want, the ones that ask your teams, and **your own PRs** with CI, conflicts and unresolved comments. It notifies you when something changes.
 - **From PR to deploy:** tasks with a card show whether your PRs are open, merged or in production, and in which version. If a task has only the card key, its name comes from the PR title.
 - **Coding agents:** tasks with a recent Claude Code or Codex session are marked as running.
 
@@ -54,6 +54,7 @@ Optional. The **Settings** button saves to `config.json` and applies right away.
 | Key | What it does | Without it |
 |---|---|---|
 | `github.ativo` | `false` hides everything about PRs | `true` |
+| `github.reviewsDoTime` | `true` also shows reviews requested from your teams | Only direct requests |
 | `github.orgs` | Only looks at PRs from these organizations | All the repositories you can access |
 | `github.deploys` | Maps a repository to the workflow that ships each release to production, such as `{"shop": "Deploy"}` | Cards stop at "merged" |
 | `cards.prefixos` | Issue prefixes, such as `PROJ` for `PROJ-123` | No card detection, and no agent session is read |
@@ -62,6 +63,7 @@ Optional. The **Settings** button saves to `config.json` and applies right away.
 ## Privacy
 
 - Your tasks stay in `dados.json`, on your machine. There is no account and no telemetry.
+- Once a day, before saving, it copies that file to `~/.local/share/nekomachi/backups` (on Windows, `%LOCALAPPDATA%\nekomachi\backups`) and keeps the 14 latest copies. To restore one, close Nekomachi and put the copy in place of `dados.json`.
 - The server only listens on `127.0.0.1` and rejects requests for any other host.
 - GitHub is queried through your own `gh` login, and only to read.
 - With `cards.prefixos` set, it reads local Claude Code and Codex session files from the last hour to find which card each one is about. Nothing from them is sent anywhere.

@@ -23,6 +23,7 @@ PORTA = int(os.environ.get("NEKOMACHI_PORTA", "7700"))
 ARQUIVO_DADOS = Path(os.environ.get("NEKOMACHI_DADOS", PASTA / "dados.json"))
 ARQUIVO_CONFIG = Path(os.environ.get("NEKOMACHI_CONFIG", PASTA / "config.json"))
 VALIDADE_CACHE_SEG = 180
+BACKUPS_GUARDADOS = 14
 
 ESTATICOS = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -42,11 +43,11 @@ DADOS_INICIAIS = {
     "focos": [],
 }
 
-# user-review-requested ignora os pedidos feitos ao time inteiro.
 CONSULTA = """
 query($meus: String!, $revisar: String!) {
   meus: search(query: $meus, type: ISSUE, first: 50) { nodes { ...pr } }
   revisar: search(query: $revisar, type: ISSUE, first: 50) { nodes { ...pr } }
+  # do time
 }
 fragment pr on PullRequest {
   number title url isDraft reviewDecision mergeable updatedAt
@@ -58,6 +59,9 @@ fragment pr on PullRequest {
   reviewThreads(first: 100) { nodes { isResolved } }
 }
 """
+
+CONSULTA_COM_TIME = CONSULTA.replace("$revisar: String!)", "$revisar: String!, $doTime: String!)").replace(
+    "# do time", "doTime: search(query: $doTime, type: ISSUE, first: 50) { nodes { ...pr } }")
 
 CONSULTA_REVISADOS = """
 query($busca: String!, $nick: String!, $depois: String) {
@@ -82,7 +86,7 @@ query($busca: String!) {
 trava_dados = threading.Lock()
 trava_som = threading.Lock()
 tocando = None
-config = {"orgs": [], "github": True, "deploys": {}, "prefixos": [], "urlCard": None}
+config = {"orgs": [], "github": True, "reviewsDoTime": None, "deploys": {}, "prefixos": [], "urlCard": None}
 usuario = None
 trava_prs = threading.Lock()
 cache_prs = {"em": 0.0, "corpo": None}
@@ -96,6 +100,15 @@ class SemGithub(RuntimeError):
     def __init__(self, codigo, mensagem):
         super().__init__(mensagem)
         self.codigo = codigo
+
+
+class DadosCorrompidos(ValueError):
+    codigo = "dados_corrompidos"
+
+    def __init__(self):
+        super().__init__("o arquivo de dados está corrompido")
+        ultimo = max(backups_em(pasta_backups()), default=None)
+        self.detalhes = {"arquivo": str(ARQUIVO_DADOS), "backup": str(ultimo) if ultimo else None}
 
 
 def ler_config(caminho):
@@ -112,8 +125,12 @@ def validar_config(lido):
     orgs, prefixos, url = github.get("orgs", []), cards.get("prefixos", []), cards.get("url") or None
     ativo = github.get("ativo", True)
     deploys = github.get("deploys", {})
+    # Sem a chave (None), valem só os pedidos diretos, e a tela oferece os do time.
+    do_time = github.get("reviewsDoTime")
     if not isinstance(ativo, bool):
         raise ValueError("github.ativo deve ser true ou false")
+    if do_time is not None and not isinstance(do_time, bool):
+        raise ValueError("github.reviewsDoTime deve ser true ou false")
     for nome, lista, formato in (("github.orgs", orgs, r"[A-Za-z0-9-]+"), ("cards.prefixos", prefixos, r"[A-Za-z][A-Za-z0-9_]*")):
         if not isinstance(lista, list) or not all(isinstance(x, str) and re.fullmatch(formato, x) for x in lista):
             raise ValueError(f"{nome} deve ser uma lista de nomes simples")
@@ -122,7 +139,7 @@ def validar_config(lido):
         raise ValueError("github.deploys deve ligar o nome do repositório ao nome do workflow")
     if url is not None and not (isinstance(url, str) and re.match(r"https?://", url) and "{card}" in url):
         raise ValueError("cards.url deve começar com http:// ou https:// e conter {card}")
-    return {"orgs": orgs, "github": ativo, "deploys": deploys, "prefixos": prefixos, "urlCard": url}
+    return {"orgs": orgs, "github": ativo, "reviewsDoTime": do_time, "deploys": deploys, "prefixos": prefixos, "urlCard": url}
 
 
 def gravar_config(novo):
@@ -156,10 +173,45 @@ def escrever_json(caminho, conteudo):
     temporario.replace(caminho)
 
 
+def pasta_backups():
+    """Fora da pasta do código, para sobreviver se ela for apagada; com NEKOMACHI_DADOS, ao lado do arquivo escolhido."""
+    if "NEKOMACHI_DADOS" in os.environ:
+        return ARQUIVO_DADOS.parent / "backups"
+    base = os.environ.get("LOCALAPPDATA") or os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share"
+    return Path(base) / "nekomachi" / "backups"
+
+
+def backups_em(pasta):
+    return sorted(pasta.glob("dados-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].json"))
+
+
+def fazer_backup():
+    """Copia os dados antes da primeira gravação do dia; uma falha aqui não impede de salvar."""
+    try:
+        pasta = pasta_backups()
+        copia = pasta / f"dados-{date.today().isoformat()}.json"
+        if copia.exists() or not ARQUIVO_DADOS.exists():
+            return
+        pasta.mkdir(parents=True, exist_ok=True)
+        temporario = copia.with_suffix(".tmp")
+        shutil.copyfile(ARQUIVO_DADOS, temporario)
+        temporario.replace(copia)
+        for antigo in backups_em(pasta)[:-BACKUPS_GUARDADOS]:
+            antigo.unlink()
+    except OSError as erro:
+        print(f"Não consegui fazer o backup dos dados: {erro}", file=sys.stderr)
+
+
 def ler_dados():
     if not ARQUIVO_DADOS.exists():
         return DADOS_INICIAIS
-    return json.loads(ARQUIVO_DADOS.read_text(encoding="utf-8"))
+    try:
+        dados = json.loads(ARQUIVO_DADOS.read_text(encoding="utf-8"))
+    except ValueError:
+        raise DadosCorrompidos() from None
+    if not isinstance(dados, dict) or "versao" not in dados:
+        raise DadosCorrompidos()
+    return dados
 
 
 def gravar_dados(novos):
@@ -169,6 +221,7 @@ def gravar_dados(novos):
         if novos.get("versao") != atuais["versao"]:
             return False, atuais
         novos["versao"] += 1
+        fazer_backup()
         escrever_json(ARQUIVO_DADOS, novos)
         return True, novos
 
@@ -265,12 +318,18 @@ def buscar_prs(forcar):
         idade = time.time() - cache_prs["em"]
         if cache_prs["corpo"] and idade < (5 if forcar else VALIDADE_CACHE_SEG):
             return cache_prs["corpo"]
-        dados = consultar_github(CONSULTA, meus=busca_prs("is:open author:@me sort:updated-desc"),
-                                 revisar=busca_prs("is:open user-review-requested:@me sort:updated-desc"))
+        # user-review-requested traz só os pedidos diretos; review-requested inclui os dos seus times.
+        buscas = {"meus": busca_prs("is:open author:@me sort:updated-desc"),
+                  "revisar": busca_prs("is:open user-review-requested:@me sort:updated-desc")}
+        if config["reviewsDoTime"]:
+            buscas["doTime"] = busca_prs("is:open review-requested:@me -author:@me sort:updated-desc")
+        dados = consultar_github(CONSULTA_COM_TIME if config["reviewsDoTime"] else CONSULTA, **buscas)
+        diretos = {p["url"] for p in dados["revisar"]["nodes"]}
+        do_time = [p for p in dados.get("doTime", {"nodes": []})["nodes"] if p["url"] not in diretos]
         cache_prs["corpo"] = {
             "buscadoEm": int(time.time() * 1000),
             "meus": [simplificar(p) for p in dados["meus"]["nodes"]],
-            "revisar": [simplificar(p) for p in dados["revisar"]["nodes"]],
+            "revisar": [simplificar(p) for p in dados["revisar"]["nodes"]] + [{**simplificar(p), "doTime": True} for p in do_time],
         }
         cache_prs["em"] = time.time()
         return cache_prs["corpo"]
@@ -345,7 +404,7 @@ class Painel(BaseHTTPRequestHandler):
             else:
                 self.responder(404, {"erro": "não encontrado"})
         except (RuntimeError, OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as erro:
-            self.responder(502, {"erro": str(erro), "codigo": getattr(erro, "codigo", None)})
+            self.responder(502, {"erro": str(erro), "codigo": getattr(erro, "codigo", None), **getattr(erro, "detalhes", {})})
 
     def do_POST(self):
         if not self.host_local():
@@ -376,7 +435,7 @@ class Painel(BaseHTTPRequestHandler):
             gravou, dados = gravar_dados(novos)
             self.responder(200 if gravou else 409, dados)
         except ValueError as erro:
-            self.responder(400, {"erro": str(erro)})
+            self.responder(400, {"erro": str(erro), "codigo": getattr(erro, "codigo", None), **getattr(erro, "detalhes", {})})
         except OSError as erro:
             self.responder(500, {"erro": str(erro)})
 

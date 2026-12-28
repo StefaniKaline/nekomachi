@@ -31,13 +31,13 @@ class Config(ComPasta):
 
     def test_sem_arquivo_usa_o_padrao(self):
         self.assertEqual(nekomachi.ler_config(self.pasta / "nada.json"),
-                         {"orgs": [], "github": True, "deploys": {}, "prefixos": [], "urlCard": None})
+                         {"orgs": [], "github": True, "reviewsDoTime": None, "deploys": {}, "prefixos": [], "urlCard": None})
 
     def test_exemplo_do_repositorio_e_valido(self):
         nekomachi.ler_config(nekomachi.PASTA / "config.example.json")
 
     def test_recusa_valores_invalidos(self):
-        for ruim in ({"github": {"orgs": ["a b"]}}, {"github": {"orgs": "acme"}}, {"github": {"ativo": "false"}},
+        for ruim in ({"github": {"orgs": ["a b"]}}, {"github": {"orgs": "acme"}}, {"github": {"ativo": "false"}}, {"github": {"reviewsDoTime": "sim"}},
                      {"github": {"deploys": ["loja"]}}, {"github": {"deploys": {"loja": 1}}},
                      {"cards": {"prefixos": ["A|B"]}}, {"cards": {"url": "javascript:alert(1)//{card}"}},
                      {"cards": {"url": "https://example.com/"}}, []):
@@ -77,12 +77,81 @@ class Dados(ComPasta):
             self.assertEqual((atuais["versao"], atuais["marca"]), (1, "primeira"))
 
 
+class Backup(ComPasta):
+    def setUp(self):
+        super().setUp()
+        self.arquivo, self.copias = self.pasta / "dados.json", self.pasta / "copias"
+        for alvo, valor in (("ARQUIVO_DADOS", self.arquivo), ("pasta_backups", lambda: self.copias)):
+            troca = mock.patch.object(nekomachi, alvo, valor)
+            troca.start()
+            self.addCleanup(troca.stop)
+
+    def gravar(self, versao):
+        return nekomachi.gravar_dados({"versao": versao, "tarefas": [], "pomodoro": {}})[0]
+
+    def test_copia_uma_vez_por_dia_o_que_havia_antes(self):
+        self.gravar(0)
+        self.assertEqual(nekomachi.backups_em(self.copias), [])
+        self.gravar(1)
+        self.gravar(2)
+        [copia] = nekomachi.backups_em(self.copias)
+        self.assertEqual(json.loads(copia.read_text(encoding="utf-8"))["versao"], 1)
+
+    def test_guarda_os_mais_recentes_e_nao_toca_em_outros_arquivos(self):
+        self.copias.mkdir()
+        for dia in range(1, 21):
+            (self.copias / f"dados-2020-01-{dia:02}.json").write_text("{}", encoding="utf-8")
+        (self.copias / "dados-antes-da-viagem.json").write_text("{}", encoding="utf-8")
+        self.gravar(0)
+        self.gravar(1)
+        nomes = [c.name for c in nekomachi.backups_em(self.copias)]
+        self.assertEqual((len(nomes), nomes[0]), (nekomachi.BACKUPS_GUARDADOS, "dados-2020-01-08.json"))
+        self.assertTrue((self.copias / "dados-antes-da-viagem.json").exists())
+
+    def test_falha_no_backup_nao_impede_de_salvar(self):
+        self.gravar(0)
+        self.copias.write_text("não é pasta", encoding="utf-8")
+        with mock.patch("sys.stderr"):
+            self.assertTrue(self.gravar(1))
+
+    def test_corrompido_aponta_a_copia_e_nao_e_sobrescrito(self):
+        self.gravar(0)
+        self.gravar(1)
+        for ruim in ("{ruim", "[]", ""):
+            self.arquivo.write_text(ruim, encoding="utf-8")
+            with self.subTest(ruim), self.assertRaises(nekomachi.DadosCorrompidos) as pego:
+                self.gravar(2)
+            self.assertEqual(pego.exception.detalhes["backup"], str(nekomachi.backups_em(self.copias)[-1]))
+            self.assertEqual(self.arquivo.read_text(encoding="utf-8"), ruim)
+
+
+class ReviewsDoTime(unittest.TestCase):
+    def buscar(self, do_time):
+        def pr(numero):
+            return {"number": numero, "title": "x", "url": f"u{numero}", "isDraft": False, "reviewDecision": None, "mergeable": "MERGEABLE",
+                    "updatedAt": "", "author": None, "repository": {"name": "loja"}, "viewerLatestReview": None, "commits": {"nodes": []},
+                    "latestOpinionatedReviews": {"nodes": []}, "reviewThreads": {"nodes": []}}
+
+        def github(consulta, **buscas):
+            self.assertEqual("doTime:" in consulta, "doTime" in buscas)
+            return {"meus": {"nodes": []}, "revisar": {"nodes": [pr(1)]}, **({"doTime": {"nodes": [pr(2), pr(1)]}} if "doTime" in buscas else {})}
+        with mock.patch.dict(nekomachi.config, reviewsDoTime=do_time), mock.patch.object(nekomachi, "consultar_github", github), \
+                mock.patch.dict(nekomachi.cache_prs, em=0.0, corpo=None):
+            return [(p["numero"], p.get("doTime", False)) for p in nekomachi.buscar_prs(True)["revisar"]]
+
+    def test_so_entram_quando_ligados_e_sem_repetir_o_pedido_direto(self):
+        self.assertEqual(self.buscar(None), [(1, False)])
+        self.assertEqual(self.buscar(False), [(1, False)])
+        self.assertEqual(self.buscar(True), [(1, False), (2, True)])
+
+
 class Servidor(ComPasta):
     def setUp(self):
         super().setUp()
         servidor = ThreadingHTTPServer(("127.0.0.1", 0), nekomachi.Painel)
         self.porta = servidor.server_address[1]
-        for alvo, valor in (("PORTA", self.porta), ("ARQUIVO_DADOS", self.pasta / "dados.json")):
+        for alvo, valor in (("PORTA", self.porta), ("ARQUIVO_DADOS", self.pasta / "dados.json"),
+                            ("pasta_backups", lambda: self.pasta / "copias")):
             troca = mock.patch.object(nekomachi, alvo, valor)
             troca.start()
             self.addCleanup(troca.stop)
