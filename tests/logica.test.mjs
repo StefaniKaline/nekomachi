@@ -28,9 +28,9 @@ test("card só existe com prefixo configurado", () => {
 
 test("formulário vira config.json e recusa deploy sem workflow", () => {
   const { lerFormulario } = carregar();
-  const campos = { ativo: true, orgs: "acme, , outra", prefixos: "proj-123 OPS, PROJ-", url: " ", deploys: "loja: Deploy: prod\n\n" };
+  const campos = { ativo: true, reviewsDoTime: false, orgs: "acme, , outra", prefixos: "proj-123 OPS, PROJ-", url: " ", deploys: "loja: Deploy: prod\n\n" };
   assert.deepEqual(puro(lerFormulario(campos)), {
-    github: { ativo: true, orgs: ["acme", "outra"], deploys: { loja: "Deploy: prod" } },
+    github: { ativo: true, reviewsDoTime: false, orgs: ["acme", "outra"], deploys: { loja: "Deploy: prod" } },
     cards: { prefixos: ["PROJ", "OPS"], url: null },
   });
   assert.throws(() => lerFormulario({ ...campos, deploys: "loja" }), /repositório: workflow/);
@@ -56,6 +56,12 @@ test("PR avisa uma vez por motivo e de novo quando a marca muda", () => {
   const mudou = compararPrs(primeira.depois, pr("b"));
   assert.deepEqual(puro(mudou.novidades.map((n) => n.motivo)), ["ci"]);
   assert.deepEqual(puro(mudou.depois.novos), { u: ["ci"] });
+});
+
+test("pedido ao time avisa com o motivo dele", () => {
+  const { compararPrs } = carregar();
+  const { novidades } = compararPrs({ vistos: {}, novos: {} }, { meus: [], revisar: [{ url: "a" }, { url: "b", doTime: true }] });
+  assert.deepEqual(puro(novidades.map((n) => n.motivo)), ["revisar", "time"]);
 });
 
 test("conflito vem antes de aprovação", () => {

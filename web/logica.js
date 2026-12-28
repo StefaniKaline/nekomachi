@@ -15,7 +15,7 @@ const cardDe = (texto) => (regraCard && texto.match(new RegExp(regraCard, "i"))?
 const urlCard = (card) => modeloUrlCard?.replaceAll("{card}", card) ?? null;
 
 /* Campos da tela de configuração no formato do config.json; aceita "PROJ-123" colado como prefixo. */
-function lerFormulario({ ativo, orgs, prefixos, url, deploys }) {
+function lerFormulario({ ativo, reviewsDoTime, orgs, prefixos, url, deploys }) {
   const nomes = (texto) => [...new Set(texto.split(/[\s,;]+/).filter(Boolean))];
   const pares = deploys.split("\n").map((linha) => linha.trim()).filter(Boolean).map((linha) => {
     const [, repo, workflow] = linha.match(/^([^:]+):(.+)$/) ?? [];
@@ -23,7 +23,7 @@ function lerFormulario({ ativo, orgs, prefixos, url, deploys }) {
     return [repo.trim(), workflow.trim()];
   });
   return {
-    github: { ativo, orgs: nomes(orgs), deploys: Object.fromEntries(pares) },
+    github: { ativo, reviewsDoTime, orgs: nomes(orgs), deploys: Object.fromEntries(pares) },
     cards: { prefixos: [...new Set(nomes(prefixos).map((p) => p.replace(/-\d*$/, "").toUpperCase()))], url: url.trim() || null },
   };
 }
@@ -80,7 +80,7 @@ function sessaoDoCard(sessao, card) {
 
 /* PRs: os textos ficam em português aqui e são traduzidos só na hora de mostrar. */
 const CI = { SUCCESS: M("CI verde"), FAILURE: M("CI falhou"), ERROR: M("CI falhou"), PENDING: M("CI rodando"), EXPECTED: M("CI rodando") };
-const MOTIVOS = { revisar: M("Pediram seu review"), ci: M("CI falhou no seu PR"), mudancas: M("Pediram mudanças no seu PR") };
+const MOTIVOS = { revisar: M("Pediram seu review"), time: M("Pediram review ao seu time"), ci: M("CI falhou no seu PR"), mudancas: M("Pediram mudanças no seu PR") };
 
 function situacaoMeu(pr) {
   if (pr.conflito) return [M("Conflito com a main"), "agir"];
@@ -106,7 +106,7 @@ function compararPrs(antes, { revisar, meus }) {
     const novos = atuais.map(([m]) => m).filter((m) => mudou.includes(m) || antes?.novos[pr.url]?.includes(m));
     if (novos.length) depois.novos[pr.url] = novos;
   };
-  for (const pr of revisar) marcar(pr, { revisar: "pedido" });
+  for (const pr of revisar) marcar(pr, pr.doTime ? { time: "pedido" } : { revisar: "pedido" });
   for (const pr of meus) marcar(pr, { ci: CI[pr.ci] === "CI falhou" ? pr.commit : null, mudancas: pr.mudancasPedidasEm });
   return { depois, novidades };
 }

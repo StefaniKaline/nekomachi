@@ -20,11 +20,11 @@ Vem antes do resto. Público inicial: devs brasileiros que usam GitHub e Jira. D
 ### 3. Instalação e dados
 
 - [ ] Instalar com `pipx` ou `uvx`. Antes, `dados.json` e `config.json` saem da pasta do código e vão para a do usuário, com migração de quem já usa.
-- [ ] Backup diário do `dados.json`, e uma mensagem clara quando o arquivo estiver corrompido (hoje diz só "Sem resposta do nekomachi.py").
+- [x] Backup diário do `dados.json`, e uma mensagem clara quando o arquivo estiver corrompido.
 
 ### 4. Outros jeitos de trabalhar
 
-- [ ] Opção para mostrar também os reviews pedidos ao time. O padrão continua sendo só os pedidos diretos.
+- [x] Opção para mostrar também os reviews pedidos ao time. O padrão continua sendo só os pedidos diretos.
 - [ ] Issues do GitHub (`#123`) como card, para quem não usa Jira nem Linear.
 - [ ] Rastreio de deploy por workflow que roda no push para a `main` (hoje só release; sem ela, para em "mergeado").
 

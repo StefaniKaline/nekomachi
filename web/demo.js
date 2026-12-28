@@ -45,7 +45,7 @@ const respostaDemo = (() => {
   const prs = {
     revisar: [
       pr("shop-api", 128, em("feat(CAT-40): limitar tentativas de login", "feat(CAT-40): rate limit login attempts"), "bia-dev"),
-      pr("shop-web", 91, em("fix: foco do teclado no menu", "fix: keyboard focus in the menu"), "leo-codes", { jaRevisei: true, atualizadoEm: ha(26 * HORA) }),
+      pr("shop-web", 91, em("fix: foco do teclado no menu", "fix: keyboard focus in the menu"), "leo-codes", { doTime: true, jaRevisei: true, atualizadoEm: ha(26 * HORA) }),
     ],
     meus: [
       pr("shop-api", 131, em("feat(CAT-42): busca por nome", "feat(CAT-42): search by name"), "you", { ci: "FAILURE", naoResolvidos: 2, atualizadoEm: ha(20 * MIN) }),
@@ -58,12 +58,12 @@ const respostaDemo = (() => {
   }];
   const abertos = prs.meus.map(({ repo, numero, titulo, url: endereco }) => ({ repo, numero, titulo, url: endereco, resultado: "aberto" }));
 
-  let config = { github: true, orgs: [], deploys: { "shop-api": "Deploy", "shop-web": "Deploy" }, prefixos: ["CAT"], urlCard: "https://example.com/browse/{card}" };
+  let config = { github: true, reviewsDoTime: true, orgs: [], deploys: { "shop-api": "Deploy", "shop-web": "Deploy" }, prefixos: ["CAT"], urlCard: "https://example.com/browse/{card}" };
 
   const rotas = {
     "/api/config": () => config,
     "/api/dados": () => dados,
-    "/api/prs": () => ({ ...prs, buscadoEm: Date.now() }),
+    "/api/prs": () => ({ ...prs, revisar: prs.revisar.filter((p) => config.reviewsDoTime || !p.doTime), buscadoEm: Date.now() }),
     "/api/rastreio": () => ({
       "CAT-42": [{ repo: "shop-api", numero: 131, titulo: prs.meus[0].titulo, url: url("shop-api", 131), estado: "aberto", versao: null, temDeploy: true }],
       "CAT-35": [
@@ -85,7 +85,7 @@ const respostaDemo = (() => {
       const novos = JSON.parse(opcoes.body);
       if (pathname === "/api/config") {
         const { github, cards } = novos;
-        config = { github: github.ativo, orgs: github.orgs, deploys: github.deploys, prefixos: cards.prefixos, urlCard: cards.url };
+        config = { github: github.ativo, reviewsDoTime: github.reviewsDoTime, orgs: github.orgs, deploys: github.deploys, prefixos: cards.prefixos, urlCard: cards.url };
       } else dados = { ...novos, versao: novos.versao + 1 };
     }
     return { ok: true, status: 200, corpo: structuredClone(rotas[pathname](searchParams)), repetido: false };
