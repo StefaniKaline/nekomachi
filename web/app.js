@@ -487,8 +487,13 @@ function itemTarefa(t) {
   li.dataset.id = t.id;
   if (t.id === ultimaNova) li.classList.add("nova");
   detalhe.append(botaoCopiar(tituloDe(t)));
+  const remover = botao(T("Excluir"), () => {
+    const atual = dados.tarefas.find((x) => x.id === t.id);
+    if (atual) excluir(atual);
+  });
   if (t.feitaEm) {
     li.classList.add("feita");
+    detalhe.append(remover);
     return li;
   }
   if (p.tarefaId === t.id) li.classList.add("ativa");
@@ -497,7 +502,7 @@ function itemTarefa(t) {
       t.lista = t.lista === "hoje" ? "depois" : "hoje";
       salvar();
     }),
-    botao(T("Editar"), () => editar(t)));
+    botao(T("Editar"), () => editar(t)), remover);
   if (p.tarefaId === t.id) li.append(Object.assign(botao(T("Tirar"), soltarTarefa, "focar"), { title: T("Tirar esta tarefa do pomodoro; o relógio continua") }));
   else li.append(Object.assign(botao("Pomodoro", () => focar(t), "focar"), { title: T("Iniciar um pomodoro nesta tarefa") }));
 
