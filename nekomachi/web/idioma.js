@@ -3,6 +3,8 @@ const INGLES = {
   // Página
   "O que os dias com pomodoro liberaram na cena": "What your pomodoro days unlocked in the scene",
   "Configurar": "Settings",
+  "Travou em algo ou tem uma ideia?": "Stuck on something, or have an idea?",
+  "Conte no GitHub": "Tell me on GitHub",
   "Ver no GitHub": "See it on GitHub",
   "Primeiros passos": "First steps",
   "Dispensar": "Dismiss",
@@ -64,8 +66,8 @@ const INGLES = {
   "Desfazer": "Undo",
   // Avisos
   "O painel mudou em outra aba. Recarreguei; refaça a última alteração.": "The board changed in another tab. Reloaded; please redo your last change.",
-  "Não consegui salvar. O nekomachi.py ainda está rodando?": "Couldn't save. Is nekomachi.py still running?",
-  "Sem resposta do nekomachi.py.": "No answer from nekomachi.py.",
+  "Não consegui salvar. O Nekomachi ainda está rodando?": "Couldn't save. Is Nekomachi still running?",
+  "Sem resposta do Nekomachi. Ele ainda está rodando no terminal?": "No answer from Nekomachi. Is it still running in the terminal?",
   "Configuração salva.": "Settings saved.",
   "Não consegui salvar: {erro}": "Couldn't save: {erro}",
   "Painel sem GitHub. Para ligar de novo, abra Configurar.": "GitHub is off. To turn it back on, open Settings.",

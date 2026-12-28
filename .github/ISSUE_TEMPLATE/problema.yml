@@ -1,0 +1,31 @@
+name: Contar um problema / Report a problem
+description: Onde você travou? / Where did you get stuck?
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Português ou inglês, como preferir. Não inclua dados do seu trabalho: esta página é pública.
+        English or Portuguese, your choice. Leave out anything from work: this page is public.
+  - type: textarea
+    id: travou
+    attributes:
+      label: Onde você travou? / Where did you get stuck?
+      description: O que você tentou fazer e o que aconteceu. / What you tried and what happened.
+    validations:
+      required: true
+  - type: dropdown
+    id: sistema
+    attributes:
+      label: Sistema / System
+      options: [Linux, macOS, Windows, Só vi a demo / Demo only]
+    validations:
+      required: true
+  - type: input
+    id: navegador
+    attributes:
+      label: Navegador / Browser
+  - type: textarea
+    id: terminal
+    attributes:
+      label: Mensagem no terminal, se houver / Terminal output, if any
+      render: text

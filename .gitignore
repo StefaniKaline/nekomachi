@@ -3,3 +3,5 @@ dados.json
 *.tmp
 backups/
 __pycache__/
+build/
+dist/

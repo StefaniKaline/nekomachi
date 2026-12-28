@@ -37,7 +37,19 @@ A interface tem português e inglês.
 
 ## Usar
 
-Precisa de Python 3.11 ou mais novo. Não há pacotes para instalar.
+Precisa de Python 3.11 ou mais novo. Com o [uv](https://docs.astral.sh/uv/), um comando baixa e abre:
+
+```bash
+uvx --from git+https://github.com/StefaniKaline/nekomachi nekomachi
+```
+
+Para deixar instalado, use o [pipx](https://pipx.pypa.io) e depois rode `nekomachi`:
+
+```bash
+pipx install git+https://github.com/StefaniKaline/nekomachi
+```
+
+Ou direto do código, sem instalar nada:
 
 ```bash
 git clone https://github.com/StefaniKaline/nekomachi.git
@@ -49,7 +61,7 @@ Ele abre `http://localhost:7700` e mostra os primeiros passos. Para os pull requ
 
 ## Configurar
 
-Opcional. O botão **Configurar** salva no `config.json` e vale na hora. Se preferir editar o arquivo, copie o `config.example.json` e reinicie:
+Opcional. O botão **Configurar** salva no `config.json`, na mesma pasta dos dados, e vale na hora. Se preferir editar o arquivo, copie o `config.example.json` para lá e reinicie:
 
 | Chave | O que faz | Sem ela |
 |---|---|---|
@@ -62,8 +74,8 @@ Opcional. O botão **Configurar** salva no `config.json` e vale na hora. Se pref
 
 ## Privacidade
 
-- As tarefas ficam no `dados.json`, na sua máquina. Não há conta nem telemetria.
-- Uma vez por dia, antes de gravar, ele copia esse arquivo para `~/.local/share/nekomachi/backups` (no Windows, `%LOCALAPPDATA%\nekomachi\backups`) e guarda as 14 cópias mais recentes. Para restaurar, feche o Nekomachi e ponha a cópia no lugar do `dados.json`.
+- As tarefas ficam no `dados.json`, na sua máquina, em `~/.local/share/nekomachi` (no Windows, `%LOCALAPPDATA%\nekomachi`). Quem usava uma versão que gravava na pasta do código tem os arquivos copiados na primeira vez. Não há conta nem telemetria.
+- Uma vez por dia, antes de gravar, ele copia esse arquivo para a subpasta `backups` e guarda as 14 cópias mais recentes. Para restaurar, feche o Nekomachi e ponha a cópia no lugar do `dados.json`.
 - O servidor só atende em `127.0.0.1` e recusa pedidos para outro host.
 - O GitHub é consultado com o seu login do `gh`, só para leitura.
 - Com `cards.prefixos` preenchido, ele lê os arquivos locais das sessões do Claude Code e do Codex da última hora, para saber de qual card cada uma trata. Nada deles é enviado.
@@ -74,14 +86,14 @@ Um servidor em Python só com a biblioteca padrão e uma página em JavaScript p
 
 | Arquivo | Papel |
 |---|---|
-| `nekomachi.py` | Servidor, arquivo de dados e consultas ao GitHub |
-| `sessoes.py` | Lê as sessões dos agentes, só as linhas novas desde a última leitura |
-| `rastreio.py` | Acompanha os PRs de cada card até a release |
-| `web/cena.js` | Desenha a cidade em um canvas |
-| `web/app.js` | Painel, pomodoro, PRs e daily |
-| `web/logica.js` | Regras sem tela nem rede |
-| `web/idioma.js` | Traduções |
-| `web/demo.js` | Dados fictícios da demo |
+| `nekomachi/servidor.py` | Servidor, arquivo de dados e consultas ao GitHub |
+| `nekomachi/sessoes.py` | Lê as sessões dos agentes, só as linhas novas desde a última leitura |
+| `nekomachi/rastreio.py` | Acompanha os PRs de cada card até a release |
+| `nekomachi/web/cena.js` | Desenha a cidade em um canvas |
+| `nekomachi/web/app.js` | Painel, pomodoro, PRs e daily |
+| `nekomachi/web/logica.js` | Regras sem tela nem rede |
+| `nekomachi/web/idioma.js` | Traduções |
+| `nekomachi/web/demo.js` | Dados fictícios da demo |
 
 Algumas decisões:
 
@@ -102,8 +114,10 @@ node --test tests/logica.test.mjs
 
 O rastreio procura o card na branch ou no título dos seus PRs, só entende deploy feito por release do GitHub e não percebe rollback.
 
-Por enquanto, só foi testado no Linux com Chrome. Quando o navegador bloqueia o som, a alternativa usa `pw-play` ou `aplay`, que são do Linux.
+A instalação e o servidor são testados a cada mudança no Linux, no macOS e no Windows. A tela, por enquanto, só foi conferida no Linux com Chrome.
+
+Travou em algo? [Conte aqui](https://github.com/StefaniKaline/nekomachi/issues/new?template=problema.yml).
 
 ## Licença
 
-[MIT](LICENSE). As fontes [VT323](web/fontes/VT323-OFL.txt) e [Pixelify Sans](web/fontes/PixelifySans-OFL.txt) usam a SIL Open Font License. A música do foco é um arranjo próprio de *Korobeiniki*, canção popular russa do século XIX em domínio público.
+[MIT](LICENSE). As fontes [VT323](nekomachi/web/fontes/VT323-OFL.txt) e [Pixelify Sans](nekomachi/web/fontes/PixelifySans-OFL.txt) usam a SIL Open Font License. A música do foco é um arranjo próprio de *Korobeiniki*, canção popular russa do século XIX em domínio público.

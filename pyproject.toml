@@ -1,0 +1,22 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "nekomachi"
+version = "0.9.0"
+description = "A pixel city for your dev day"
+readme = "README.en.md"
+license = "MIT"
+license-files = ["LICENSE", "nekomachi/web/fontes/*-OFL.txt"]
+requires-python = ">=3.11"
+
+[project.urls]
+Homepage = "https://github.com/StefaniKaline/nekomachi"
+Demo = "https://stefanikaline.github.io/nekomachi/"
+
+[project.scripts]
+nekomachi = "nekomachi.servidor:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["nekomachi"]

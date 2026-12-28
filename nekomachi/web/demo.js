@@ -1,4 +1,4 @@
-/* Demo: responde no lugar do nekomachi.py, com dados inventados e só na memória da página. */
+/* Demo: responde no lugar do servidor, com dados inventados e só na memória da página. */
 const DEMO = location.protocol === "file:" || location.hostname.endsWith(".github.io") || new URLSearchParams(location.search).has("demo");
 
 const respostaDemo = (() => {

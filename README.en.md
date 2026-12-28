@@ -37,7 +37,19 @@ The interface is available in English and Portuguese.
 
 ## Run it
 
-You need Python 3.11 or newer. There are no packages to install.
+You need Python 3.11 or newer. With [uv](https://docs.astral.sh/uv/), one command downloads and opens it:
+
+```bash
+uvx --from git+https://github.com/StefaniKaline/nekomachi nekomachi
+```
+
+To keep it installed, use [pipx](https://pipx.pypa.io) and then run `nekomachi`:
+
+```bash
+pipx install git+https://github.com/StefaniKaline/nekomachi
+```
+
+Or straight from the code, with nothing to install:
 
 ```bash
 git clone https://github.com/StefaniKaline/nekomachi.git
@@ -49,7 +61,7 @@ It opens `http://localhost:7700` and shows the first steps. For the pull request
 
 ## Configure
 
-Optional. The **Settings** button saves to `config.json` and applies right away. To edit the file yourself, copy `config.example.json` and restart:
+Optional. The **Settings** button saves to `config.json`, next to your data, and applies right away. To edit the file yourself, copy `config.example.json` there and restart:
 
 | Key | What it does | Without it |
 |---|---|---|
@@ -62,8 +74,8 @@ Optional. The **Settings** button saves to `config.json` and applies right away.
 
 ## Privacy
 
-- Your tasks stay in `dados.json`, on your machine. There is no account and no telemetry.
-- Once a day, before saving, it copies that file to `~/.local/share/nekomachi/backups` (on Windows, `%LOCALAPPDATA%\nekomachi\backups`) and keeps the 14 latest copies. To restore one, close Nekomachi and put the copy in place of `dados.json`.
+- Your tasks stay in `dados.json`, on your machine, under `~/.local/share/nekomachi` (on Windows, `%LOCALAPPDATA%\nekomachi`). If you used a version that saved to the code folder, your files are copied over the first time. There is no account and no telemetry.
+- Once a day, before saving, it copies that file to the `backups` subfolder and keeps the 14 latest copies. To restore one, close Nekomachi and put the copy in place of `dados.json`.
 - The server only listens on `127.0.0.1` and rejects requests for any other host.
 - GitHub is queried through your own `gh` login, and only to read.
 - With `cards.prefixos` set, it reads local Claude Code and Codex session files from the last hour to find which card each one is about. Nothing from them is sent anywhere.
@@ -74,14 +86,14 @@ A Python server using only the standard library, and a page in plain JavaScript 
 
 | File | Role |
 |---|---|
-| `nekomachi.py` | Server, data file and GitHub queries |
-| `sessoes.py` | Reads agent sessions, only the lines added since the last read |
-| `rastreio.py` | Follows each card's PRs up to the release |
-| `web/cena.js` | Draws the city on a canvas |
-| `web/app.js` | Board, pomodoro, PRs and daily |
-| `web/logica.js` | Rules with no screen or network |
-| `web/idioma.js` | Translations |
-| `web/demo.js` | Made-up data for the demo |
+| `nekomachi/servidor.py` | Server, data file and GitHub queries |
+| `nekomachi/sessoes.py` | Reads agent sessions, only the lines added since the last read |
+| `nekomachi/rastreio.py` | Follows each card's PRs up to the release |
+| `nekomachi/web/cena.js` | Draws the city on a canvas |
+| `nekomachi/web/app.js` | Board, pomodoro, PRs and daily |
+| `nekomachi/web/logica.js` | Rules with no screen or network |
+| `nekomachi/web/idioma.js` | Translations |
+| `nekomachi/web/demo.js` | Made-up data for the demo |
 
 Some decisions:
 
@@ -102,8 +114,10 @@ node --test tests/logica.test.mjs
 
 Tracking looks for the card in the branch or title of your own PRs, only understands deploys made by GitHub releases, and does not notice rollbacks.
 
-Only tested on Linux with Chrome so far. When the browser blocks sound, the fallback uses `pw-play` or `aplay`, which are Linux tools.
+Installation and the server are tested on Linux, macOS and Windows on every change. The page itself has only been checked on Linux with Chrome so far.
+
+Stuck on something? [Tell me here](https://github.com/StefaniKaline/nekomachi/issues/new?template=problema.yml).
 
 ## License
 
-[MIT](LICENSE). The fonts [VT323](web/fontes/VT323-OFL.txt) and [Pixelify Sans](web/fontes/PixelifySans-OFL.txt) use the SIL Open Font License. The focus tune is an original arrangement of *Korobeiniki*, a 19th-century Russian folk song in the public domain.
+[MIT](LICENSE). The fonts [VT323](nekomachi/web/fontes/VT323-OFL.txt) and [Pixelify Sans](nekomachi/web/fontes/PixelifySans-OFL.txt) use the SIL Open Font License. The focus tune is an original arrangement of *Korobeiniki*, a 19th-century Russian folk song in the public domain.
