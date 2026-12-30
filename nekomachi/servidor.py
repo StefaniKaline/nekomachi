@@ -55,7 +55,8 @@ fragment pr on PullRequest {
   repository { name }
   viewerLatestReview { state }
   commits(last: 1) { nodes { commit { oid statusCheckRollup { state } } } }
-  latestOpinionatedReviews(first: 20) { nodes { state submittedAt } }
+  latestOpinionatedReviews(first: 20) { nodes { state submittedAt author { login } } }
+  reviewRequests(first: 50) { nodes { requestedReviewer { ... on User { login } } } }
   reviewThreads(first: 100) { nodes { isResolved } }
 }
 """
@@ -242,7 +243,8 @@ def gravar_dados(novos):
 def simplificar(pr):
     commits = pr["commits"]["nodes"]
     ci = commits[0]["commit"]["statusCheckRollup"] if commits else None
-    pedidos = [r["submittedAt"] for r in pr["latestOpinionatedReviews"]["nodes"] if r["state"] == "CHANGES_REQUESTED"]
+    pedidos = [r for r in pr["latestOpinionatedReviews"]["nodes"] if r["state"] == "CHANGES_REQUESTED"]
+    pendentes = {(r["requestedReviewer"] or {}).get("login") for r in pr["reviewRequests"]["nodes"]} - {None}
     return {
         "numero": pr["number"],
         "titulo": pr["title"],
@@ -255,7 +257,9 @@ def simplificar(pr):
         "mergeavel": pr["mergeable"] == "MERGEABLE",
         "ci": ci["state"] if ci else None,
         "commit": commits[0]["commit"]["oid"] if commits else None,
-        "mudancasPedidasEm": max(pedidos, default=None),
+        "mudancasPedidasEm": max((r["submittedAt"] for r in pedidos), default=None),
+        # O GitHub mantém CHANGES_REQUESTED até a nova revisão, mesmo com o review já pedido de novo.
+        "revisaoRepedida": bool(pedidos) and all((r["author"] or {}).get("login") in pendentes for r in pedidos),
         "naoResolvidos": sum(not t["isResolved"] for t in pr["reviewThreads"]["nodes"]),
         "jaRevisei": pr["viewerLatestReview"] is not None,
         "atualizadoEm": pr["updatedAt"],

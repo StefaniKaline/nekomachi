@@ -70,6 +70,13 @@ test("conflito vem antes de aprovação", () => {
   assert.equal(situacaoMeu({ revisao: "APPROVED", ci: "SUCCESS", mergeavel: true })[1], "pronto");
 });
 
+test("mudanças pedidas viram espera quando o review é pedido de novo", () => {
+  const { situacaoMeu } = carregar();
+  assert.deepEqual(puro(situacaoMeu({ revisao: "CHANGES_REQUESTED", revisaoRepedida: false })), ["Mudanças pedidas", "agir"]);
+  assert.deepEqual(puro(situacaoMeu({ revisao: "CHANGES_REQUESTED", revisaoRepedida: true })), ["Aguardando revisão", ""]);
+  assert.equal(situacaoMeu({ revisao: "CHANGES_REQUESTED", revisaoRepedida: true, ci: "FAILURE" })[0], "CI falhou");
+});
+
 test("card só está publicado quando todos os PRs com deploy saíram", () => {
   const { estadoDoCard, situacaoManual } = carregar();
   const pr = (estado, temDeploy = true) => ({ estado, temDeploy });

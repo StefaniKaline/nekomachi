@@ -146,13 +146,25 @@ class PastaAntiga(ComPasta):
         self.assertFalse(escolhido.exists())
 
 
+def pr(numero, revisoes=(), pendentes=()):
+    return {"number": numero, "title": "x", "url": f"u{numero}", "isDraft": False, "reviewDecision": None, "mergeable": "MERGEABLE",
+            "updatedAt": "", "author": None, "repository": {"name": "loja"}, "viewerLatestReview": None, "commits": {"nodes": []},
+            "latestOpinionatedReviews": {"nodes": [{"state": estado, "submittedAt": "2026-01-01", "author": {"login": quem}} for quem, estado in revisoes]},
+            "reviewRequests": {"nodes": [{"requestedReviewer": quem} for quem in pendentes]}, "reviewThreads": {"nodes": []}}
+
+
+class RevisaoRepedida(unittest.TestCase):
+    def test_so_quando_todos_que_pediram_mudancas_estao_pendentes(self):
+        bia, leo, time = {"login": "bia"}, {"login": "leo"}, {}
+        mudancas = [("bia", "CHANGES_REQUESTED"), ("leo", "CHANGES_REQUESTED")]
+        for revisoes, pendentes, esperado in ((mudancas, [bia, leo], True), (mudancas, [bia, time, None], False), (mudancas, [], False),
+                                              ([("bia", "CHANGES_REQUESTED"), ("leo", "APPROVED")], [bia], True), ([], [bia], False)):
+            with self.subTest(revisoes=revisoes, pendentes=pendentes):
+                self.assertIs(nekomachi.simplificar(pr(1, revisoes, pendentes))["revisaoRepedida"], esperado)
+
+
 class ReviewsDoTime(unittest.TestCase):
     def buscar(self, do_time):
-        def pr(numero):
-            return {"number": numero, "title": "x", "url": f"u{numero}", "isDraft": False, "reviewDecision": None, "mergeable": "MERGEABLE",
-                    "updatedAt": "", "author": None, "repository": {"name": "loja"}, "viewerLatestReview": None, "commits": {"nodes": []},
-                    "latestOpinionatedReviews": {"nodes": []}, "reviewThreads": {"nodes": []}}
-
         def github(consulta, **buscas):
             self.assertEqual("doTime:" in consulta, "doTime" in buscas)
             return {"meus": {"nodes": []}, "revisar": {"nodes": [pr(1)]}, **({"doTime": {"nodes": [pr(2), pr(1)]}} if "doTime" in buscas else {})}
