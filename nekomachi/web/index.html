@@ -102,6 +102,8 @@
   <div class="barra"><h2>Editar tarefa</h2></div>
   <form method="dialog">
     <label>Tarefa <input id="ed-titulo" required maxlength="200"></label>
+    <label>Descrição (opcional) <textarea id="ed-descricao" rows="3" maxlength="500" placeholder="O que falar sobre esta tarefa"></textarea>
+      <small>Aparece em destaque na daily.</small></label>
     <label>Estimativa em minutos (opcional) <input id="ed-min" type="number" min="1" max="600"></label>
     <button id="ed-livre" value="livre" formnovalidate>Não fiz esta: passar os pomodoros de hoje para livre</button>
     <div class="acoes">

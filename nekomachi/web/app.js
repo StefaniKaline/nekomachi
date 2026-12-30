@@ -421,6 +421,7 @@ function concluir(t, caixa) {
 function editar(t) {
   const janela = $("editor");
   $("ed-titulo").value = t.titulo;
+  $("ed-descricao").value = t.descricao ?? "";
   $("ed-min").value = t.estimadoMin ?? "";
   $("ed-livre").hidden = !trabalhoNoDia(t.id, chaveDia(Date.now()));
   janela.returnValue = "";
@@ -432,6 +433,7 @@ function editar(t) {
     if (janela.returnValue === "livre") passarParaLivre(atual);
     if (janela.returnValue !== "salvar") return;
     atual.titulo = $("ed-titulo").value.trim() || atual.titulo;
+    atual.descricao = $("ed-descricao").value.trim() || null;
     atual.estimadoMin = Number($("ed-min").value) || null;
     salvar();
   };
@@ -495,7 +497,8 @@ function itemTarefa(t) {
     ...(t.feitaEm ? [] : prsDoCard(t).map(linkRastreio)));
 
   const li = el("li", { className: "tarefa" }, caixa,
-    el("div", { className: "meio" }, el("div", { className: "titulo", textContent: tituloDe(t) }), detalhe));
+    el("div", { className: "meio" }, el("div", { className: "titulo", textContent: tituloDe(t) }),
+      t.descricao ? el("div", { className: "descricao", textContent: t.descricao }) : null, detalhe));
   li.dataset.id = t.id;
   if (t.id === ultimaNova) li.classList.add("nova");
   detalhe.append(botaoCopiar(tituloDe(t)));
@@ -912,7 +915,7 @@ $("fe-copiar").onclick = async () => {
   setTimeout(() => { $("fe-copiar").textContent = T("Copiar em Markdown"); }, 2500);
 };
 
-/* Daily: conta desde o último "Passou a daily", não por dia; guarda só esse momento e as anotações. */
+/* Daily: conta desde o último "Passou a daily", não por dia; guarda só esse momento, as anotações e o que foi tirado. */
 let githubDaily = { desde: null };
 const daily = () => (dados.daily ??= { desde: new Date().setHours(0, 0, 0, 0), notas: [] });
 
@@ -922,7 +925,7 @@ function assuntosDaily({ desde, notas }, { meus = [], revisados = [] }) {
   const assunto = (texto, chave) => {
     const card = cardDe(texto);
     const id = card ?? chave;
-    if (!assuntos.has(id)) assuntos.set(id, { card, nomes: [], tarefas: [], notas: [], prs: {}, meu: false });
+    if (!assuntos.has(id)) assuntos.set(id, { id, card, nomes: [], falas: [], tarefas: [], notas: [], prs: {}, meu: false });
     return assuntos.get(id);
   };
   const porPr = (a, verbo, pr) => (a.prs[verbo] ??= []).push(pr);
@@ -934,6 +937,7 @@ function assuntosDaily({ desde, notas }, { meus = [], revisados = [] }) {
     const a = assunto(t.titulo, t.id);
     a.meu = true;
     a.nomes.push(nomeAssunto(tituloDe(t)));
+    if (t.descricao) a.falas.push(t.descricao);
     a.tarefas.push([t.feitaEm ? T("concluído") : !manualDe(t) && emExecucao(t) ? T("em execução") : textoSituacao(t) || T("em andamento"), n ? plural(n, "pomodoro") : ""].filter(Boolean).join(", "));
   }
   for (const p of meus) {
@@ -968,8 +972,13 @@ function itemAssunto(a) {
     ...Object.entries(a.prs).map(([verbo, lista]) => [`${verbo} `,
       ...lista.flatMap((p, i) => [i ? ", " : "", Object.assign(link(`${p.repo} #${p.numero}`, p.url), { title: p.titulo }), p.autor ? ` ${porAutor(p)}` : ""])]),
   ];
+  const tirar = el("button", {
+    type: "button", className: "quieto", textContent: T("Tirar"), title: T("Tirar só da daily; a tarefa continua na lista"),
+    ariaLabel: T("Tirar da daily: {texto}", { texto: a.nome || a.card }), onclick: () => tirarAssunto(a.id),
+  });
   return el("li", {},
-    el("div", {}, a.card ? linkCard(a.card) : null, a.card && a.nome ? " " : null, a.nome),
+    el("div", {}, a.card ? linkCard(a.card) : null, a.card && a.nome ? " " : null, a.nome, " ", tirar),
+    ...a.falas.map((fala) => el("div", { className: "fala", textContent: fala })),
     ...a.notas.map((n) => el("div", {}, ...nota(n))),
     fatos.length ? el("div", { className: "extra" }, ...fatos.flatMap((x, i) => (i ? [". ", ...x] : x))) : null);
 }
@@ -977,13 +986,17 @@ function itemAssunto(a) {
 function desenharDaily() {
   const { desde } = daily();
   const doGithub = githubDaily.desde === desde ? githubDaily : {};
-  const assuntos = assuntosDaily(daily(), doGithub);
+  const todos = assuntosDaily(daily(), doGithub);
+  const assuntos = todos.filter((a) => !daily().fora?.includes(a.id));
+  const tirados = todos.length - assuntos.length;
   const partes = [[T("Meu trabalho"), assuntos.filter((a) => a.meu)], [T("Revisões"), assuntos.filter((a) => !a.meu)]].filter(([, lista]) => lista.length);
   const estado = doGithub.falha ? T("Não consegui buscar os PRs: {erro}", { erro: T(doGithub.falha) })
-    : !doGithub.buscou ? T("Buscando os PRs no GitHub…") : partes.length ? "" : T("Nada registrado ainda.");
+    : !doGithub.buscou ? T("Buscando os PRs no GitHub…") : partes.length || tirados ? "" : T("Nada registrado ainda.");
   $("daily-desde").textContent = T("Desde {quando}", { quando: new Date(desde).toLocaleString(LOCALE, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) });
   $("daily-corpo").replaceChildren(
     ...partes.flatMap(([nome, lista]) => [el("h3", { textContent: nome }), el("ul", {}, ...lista.map(itemAssunto))]),
+    ...(tirados ? [el("p", { className: "extra tirados" }, tirados === 1 ? T("1 tirado") : T("{n} tirados", { n: tirados }), " ",
+      el("button", { type: "button", className: "quieto", textContent: T("Trazer de volta"), onclick: () => { daily().fora = []; salvar(); } }))] : []),
     ...(estado ? [el("p", { className: "extra", textContent: estado })] : []));
 }
 
@@ -1008,6 +1021,16 @@ async function carregarDaily() {
   desenharDaily();
 }
 
+const devolverAssunto = (id) => { daily().fora = (daily().fora ?? []).filter((x) => x !== id); };
+
+/* Só esconde da daily atual; "Passou a daily" recomeça a lista. */
+function tirarAssunto(id) {
+  devolverAssunto(id);
+  daily().fora.push(id);
+  salvar();
+  avisar(T("Tirado da daily."), () => { devolverAssunto(id); salvar(); });
+}
+
 function tirarNota(id) {
   const { notas } = daily();
   const posicao = notas.findIndex((n) => n.id === id);
@@ -1024,7 +1047,7 @@ $("daily-passou").onclick = () => {
   carregarDaily();
   avisar(T("Registro limpo. Agora conta para a próxima daily."), () => {
     // Mantém o que foi anotado depois do clique.
-    dados.daily = { desde: antes.desde, notas: [...antes.notas, ...daily().notas] };
+    dados.daily = { desde: antes.desde, notas: [...antes.notas, ...daily().notas], fora: [...(antes.fora ?? []), ...(daily().fora ?? [])] };
     salvar();
     carregarDaily();
   });
@@ -1034,6 +1057,8 @@ $("daily-nova").onsubmit = (e) => {
   const texto = $("daily-texto").value.trim();
   if (!texto) return;
   daily().notas.push({ id: crypto.randomUUID(), texto });
+  // Anotar em um card tirado o traz de volta; senão a anotação ficaria escondida.
+  devolverAssunto(cardDe(texto));
   $("daily-texto").value = "";
   salvar();
 };

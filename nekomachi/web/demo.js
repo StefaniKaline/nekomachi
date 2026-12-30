@@ -23,7 +23,9 @@ const respostaDemo = (() => {
     horasPorDia: 6,
     passosVistos: true,
     tarefas: [
-      tarefa("d1", em("CAT-42 Busca por nome na loja", "CAT-42 Search the shop by name"), 120, 50),
+      tarefa("d1", em("CAT-42 Busca por nome na loja", "CAT-42 Search the shop by name"), 120, 50, {
+        descricao: em("Busca pronta; falta corrigir o CI antes de pedir review", "Search is done; CI needs a fix before I ask for a review"),
+      }),
       tarefa("d6", em("CAT-35 Frete grátis acima de R$ 100", "CAT-35 Free shipping over $100"), 45, 40, { situacao: "deploy" }),
       tarefa("d2", em("CAT-37 Corrigir total do carrinho", "CAT-37 Fix the cart total"), 60, 55, { feitaEm: abertura - MIN }),
       tarefa("d3", em("Revisar PRs do time", "Review the team's PRs"), 45, 25, { situacao: "pausado" }),
