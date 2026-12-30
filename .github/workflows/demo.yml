@@ -3,7 +3,7 @@ name: demo
 on:
   push:
     branches: [main]
-    paths: ["web/**", ".github/workflows/demo.yml"]
+    paths: ["nekomachi/web/**", ".github/workflows/demo.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,6 +22,6 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: web
+          path: nekomachi/web
       - id: publicar
         uses: actions/deploy-pages@v4

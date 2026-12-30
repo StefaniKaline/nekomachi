@@ -11,9 +11,8 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import nekomachi
-import rastreio
-import sessoes
+from nekomachi import rastreio, sessoes
+from nekomachi import servidor as nekomachi
 
 
 class ComPasta(unittest.TestCase):
@@ -34,7 +33,7 @@ class Config(ComPasta):
                          {"orgs": [], "github": True, "reviewsDoTime": None, "deploys": {}, "prefixos": [], "urlCard": None})
 
     def test_exemplo_do_repositorio_e_valido(self):
-        nekomachi.ler_config(nekomachi.PASTA / "config.example.json")
+        nekomachi.ler_config(nekomachi.PASTA.parent / "config.example.json")
 
     def test_recusa_valores_invalidos(self):
         for ruim in ({"github": {"orgs": ["a b"]}}, {"github": {"orgs": "acme"}}, {"github": {"ativo": "false"}}, {"github": {"reviewsDoTime": "sim"}},
@@ -123,6 +122,28 @@ class Backup(ComPasta):
                 self.gravar(2)
             self.assertEqual(pego.exception.detalhes["backup"], str(nekomachi.backups_em(self.copias)[-1]))
             self.assertEqual(self.arquivo.read_text(encoding="utf-8"), ruim)
+
+
+class PastaAntiga(ComPasta):
+    def test_copia_so_o_que_falta_e_mantem_o_original(self):
+        antiga, nova = self.pasta / "codigo", self.pasta / "usuario"
+        antiga.mkdir()
+        for nome in ("dados.json", "config.json"):
+            (antiga / nome).write_text('"antigo"', encoding="utf-8")
+        nova.mkdir()
+        (nova / "config.json").write_text('"novo"', encoding="utf-8")
+        with mock.patch.multiple(nekomachi, PASTA_USUARIO=nova, ARQUIVO_DADOS=nova / "dados.json", ARQUIVO_CONFIG=nova / "config.json"), \
+                mock.patch("builtins.print"):
+            nekomachi.trazer_da_pasta_antiga(antiga)
+        self.assertEqual([(nova / n).read_text(encoding="utf-8") for n in ("dados.json", "config.json")], ['"antigo"', '"novo"'])
+        self.assertTrue((antiga / "dados.json").exists())
+
+    def test_nao_copia_para_um_lugar_escolhido_pela_pessoa(self):
+        (self.pasta / "dados.json").write_text("{}", encoding="utf-8")
+        escolhido = self.pasta / "outro" / "dados.json"
+        with mock.patch.multiple(nekomachi, PASTA_USUARIO=self.pasta / "usuario", ARQUIVO_DADOS=escolhido, ARQUIVO_CONFIG=self.pasta / "outro" / "config.json"):
+            nekomachi.trazer_da_pasta_antiga(self.pasta)
+        self.assertFalse(escolhido.exists())
 
 
 class ReviewsDoTime(unittest.TestCase):

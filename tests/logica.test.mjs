@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
-const ler = (nome) => readFileSync(new URL(`../web/${nome}`, import.meta.url), "utf8");
+const ler = (nome) => readFileSync(new URL(`../nekomachi/web/${nome}`, import.meta.url), "utf8");
 const puro = (x) => JSON.parse(JSON.stringify(x));
 
 function carregar(idioma = "pt", arquivos = ["idioma.js", "demo.js", "logica.js"]) {

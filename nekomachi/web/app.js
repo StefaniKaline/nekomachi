@@ -86,7 +86,7 @@ function salvar() {
       } else throw new Error(corpo.erro);
     } catch (erro) {
       console.error("Falha ao salvar:", erro);
-      avisar(T("Não consegui salvar. O nekomachi.py ainda está rodando?"));
+      avisar(T("Não consegui salvar. O Nekomachi ainda está rodando?"));
     } finally {
       pendentes--;
     }
@@ -113,7 +113,7 @@ async function carregarDados() {
     if (dados.daily) desenhar();
     else { daily(); salvar(); }
   } catch {
-    avisar(T("Sem resposta do nekomachi.py."));
+    avisar(T("Sem resposta do Nekomachi. Ele ainda está rodando no terminal?"));
   }
 }
 
@@ -234,7 +234,7 @@ function montarMusica(nome, saida, inicio) {
   });
 }
 
-/* Sem nenhum clique desde que a página abriu, o Chrome bloqueia o som; aí quem toca é o nekomachi.py. */
+/* Sem nenhum clique desde que a página abriu, o Chrome bloqueia o som; aí quem toca é o servidor. */
 async function tocar(nome) {
   if (!musicaLigada) return;
   try {
