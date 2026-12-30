@@ -85,7 +85,7 @@ const MOTIVOS = { revisar: M("Pediram seu review"), time: M("Pediram review ao s
 function situacaoMeu(pr) {
   if (pr.conflito) return [M("Conflito com a main"), "agir"];
   if (CI[pr.ci] === "CI falhou") return [M("CI falhou"), "agir"];
-  if (pr.revisao === "CHANGES_REQUESTED") return [M("Mudanças pedidas"), "agir"];
+  if (pr.revisao === "CHANGES_REQUESTED" && !pr.revisaoRepedida) return [M("Mudanças pedidas"), "agir"];
   if (pr.rascunho) return [M("Rascunho"), ""];
   if (pr.revisao === "APPROVED") {
     return pr.mergeavel && pr.ci === "SUCCESS" ? [M("Aprovado, CI verde"), "pronto"] : [M("Aprovado"), ""];
