@@ -22,7 +22,7 @@ Nekomachi (*cat town* in Japanese) is a local board for developers. Each task is
 
 **Summaries**
 
-- **Daily notes:** tasks, PRs, reviews and notes since the last daily, grouped by card.
+- **Daily notes:** tasks, PRs, reviews and notes since the last daily, grouped by card. A task's description is highlighted, and one click removes what you don't need to mention.
 - **Day wrap-up:** what you finished, reviewed and left open, ready to copy as Markdown.
 
 **Looks**

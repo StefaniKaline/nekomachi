@@ -22,7 +22,7 @@ Nekomachi (*cidade dos gatos*, em japonês) é um painel local para devs. Cada t
 
 **Resumos**
 
-- **Para a daily:** tarefas, PRs, revisões e anotações desde a última, agrupados por card.
+- **Para a daily:** tarefas, PRs, revisões e anotações desde a última, agrupados por card. A descrição da tarefa aparece em destaque, e o que não precisa ser dito sai com um clique.
 - **Fechamento do dia:** o que foi concluído, revisado e continua aberto, para copiar em Markdown.
 
 **Aparência**

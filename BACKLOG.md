@@ -1,6 +1,6 @@
 # Backlog
 
-Atualizado em 28/12/2026. O painel é só script, sem chamar modelo, com dados locais. A ordem é sugestão.
+Atualizado em 30/12/2026. O painel é só script, sem chamar modelo, com dados locais. A ordem é sugestão.
 
 ## Para outras pessoas usarem
 
@@ -89,6 +89,7 @@ A conferir antes: como detectar a ausência no Linux, já que o navegador só en
 
 ## Feitos
 
+- **Daily mais enxuta (30/12):** a descrição da tarefa aparece em destaque, e dá para tirar um assunto sem mexer na tarefa.
 - **Do PR ao deploy (27/12):** a tarefa mostra os PRs do card e se já estão em produção, com a versão.
 - **Para a daily (23/12):** o que foi feito desde a última daily, resumido por card.
 - **PRs que mudaram (23/12):** notificação e marca "Novo".
